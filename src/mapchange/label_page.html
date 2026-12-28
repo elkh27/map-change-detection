@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Label new streets</title>
+<style>
+  body { margin: 0; background: #16191d; color: #e9ecef; font: 16px/1.45 system-ui, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 16px; }
+  header { display: flex; justify-content: space-between; margin-bottom: 10px; }
+  svg { display: block; width: 100%; height: auto; border-radius: 6px; background: #000; }
+  polyline { fill: none; stroke: #ff2d95; stroke-width: 3; stroke-dasharray: 10 8; }
+  .off polyline { visibility: hidden; }
+  .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  button { padding: 12px 6px; border: 1px solid #4b535c; border-radius: 6px; background: #262b31;
+           color: inherit; font: inherit; cursor: pointer; }
+  button:hover { background: #323941; }
+  button.chosen { background: #19d3f3; border-color: #19d3f3; color: #06262c; }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+  p { color: #aeb6bf; font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <header><strong id="position"></strong><span id="done" role="status"></span></header>
+  <svg id="view" viewBox="0 0 __SIZE__ __SIZE__" role="img" aria-label="Aerial photo of one street piece">
+    <image id="photo" width="__SIZE__" height="__SIZE__"/><polyline id="line"/>
+  </svg>
+  <div class="row" id="choices">
+    <button data-label="paved">1 Paved</button>
+    <button data-label="under_construction">2 Under construction</button>
+    <button data-label="not_visible">3 Not visible</button>
+  </div>
+  <div class="row">
+    <button id="back">← Back</button>
+    <button id="toggle">Space: hide line</button>
+    <button id="save">Download CSV</button>
+  </div>
+  <p>Judge only the street under the dashed line, and only from this photo. Paved: asphalt or
+  concrete is there. Under construction: you can see where the street will be, but it is not paved.
+  Not visible: soil, grass or trees with no sign of a street.</p>
+</main>
+<script>
+const items = __ITEMS__;
+const csvName = "__CSV_NAME__";
+const storeKey = "mapchange:" + csvName;
+let labels = {};
+try { labels = JSON.parse(localStorage.getItem(storeKey)) || {}; } catch (e) {}
+const $ = id => document.getElementById(id);
+const firstOpen = items.findIndex(item => !labels[item.id]);
+let index = firstOpen < 0 ? 0 : firstOpen;
+
+function show() {
+  const item = items[index];
+  const count = items.filter(i => labels[i.id]).length;
+  $("photo").setAttribute("href", item.image);
+  $("line").setAttribute("points", item.line.map(p => p.join(",")).join(" "));
+  $("position").textContent = `Street piece ${index + 1} of ${items.length}`;
+  $("done").textContent = `${count} labelled`;
+  $("save").disabled = count < items.length;
+  $("back").disabled = index === 0;
+  for (const b of document.querySelectorAll("[data-label]"))
+    b.classList.toggle("chosen", labels[item.id] === b.dataset.label);
+}
+function choose(label) {
+  labels[items[index].id] = label;
+  try { localStorage.setItem(storeKey, JSON.stringify(labels)); } catch (e) {}
+  if (index < items.length - 1) index += 1;
+  show();
+}
+function back() { if (index > 0) { index -= 1; show(); } }
+function toggle() {
+  const off = $("view").classList.toggle("off");
+  $("toggle").textContent = off ? "Space: show line" : "Space: hide line";
+}
+function save() {
+  const rows = items.map(i => `${i.id},${labels[i.id]}`);
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob(["piece_id,label\n" + rows.join("\n") + "\n"], { type: "text/csv" }));
+  link.download = csvName;
+  link.click();
+}
+document.querySelectorAll("[data-label]").forEach(b => b.onclick = () => { choose(b.dataset.label); b.blur(); });
+$("back").onclick = back; $("toggle").onclick = () => { toggle(); $("toggle").blur(); }; $("save").onclick = save;
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const label = { 1: "paved", 2: "under_construction", 3: "not_visible" }[e.key];
+  if (label && !e.repeat) choose(label);
+  else if (e.key === "ArrowLeft") back();
+  else if (e.key === "ArrowRight" && index < items.length - 1) { index += 1; show(); }
+  else if (e.key === " " && e.target.tagName !== "BUTTON") { e.preventDefault(); toggle(); }
+});
+show();
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+# Development area: Falcon Pointe side of Pflugerville, 1.2 km west of the pilot area.
+# Train and tune here. It has the hard cases: tree shade, parking lots, a toll road and fields.
+name: pflugerville_west
+
+# west, south, east, north in EPSG:4326
+bbox: [-97.600, 30.445, -97.570, 30.470]
+
+naip_item: tx_m_3009736_nw_14_060_20240821
+
+osm_dates:
+  before: "2022-06-11T00:00:00Z"
+  imagery: "2024-08-21T00:00:00Z"
+  after: "2026-12-01T00:00:00Z"
+
+match_tolerance_m: 10
+
+data_dir: data
+output_dir: outputs

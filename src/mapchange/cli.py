@@ -1,16 +1,19 @@
-"""Command line entry point: fetch the data, compare OSM dates and draw the overlay."""
+"""Find streets that aerial imagery and OpenStreetMap disagree about."""
 
 from __future__ import annotations
 
 import argparse
 import sys
 
+import pyogrio
 import rasterio
 import requests
 
 from .compare import added_roads, length_km
 from .config import Config, load_config
+from .experiment import run_baseline
 from .imagery import fetch_imagery
+from .labels import split_streets, write_label_page
 from .osm import OverpassError, fetch_osm
 from .overlay import draw_overlay
 
@@ -60,13 +63,46 @@ def run(config: Config) -> dict[str, float]:
     return stats
 
 
+def make_label_page(config: Config) -> None:
+    with rasterio.open(config.imagery_path) as src:
+        crs = src.crs
+    streets = {}
+    for date in ("before", "after"):
+        roads = fetch_osm(config.bbox, config.osm_dates[date], config.osm_path(date)).to_crs(crs)
+        streets[date] = roads[roads["role"] == "main"]
+    new = added_roads(streets["before"], streets["after"], config.match_tolerance_m)
+    pieces = split_streets(new)
+    dest = config.output_dir / f"{config.name}_label.html"
+    write_label_page(config.imagery_path, pieces, config.labels_path.name, dest)
+    print(f"{len(pieces)} street pieces to label. Open {dest} in a browser.")
+    print(f"Then move the downloaded CSV to {config.labels_path}")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="mapchange", description=__doc__)
-    parser.add_argument("--config", default="configs/pilot.yaml", help="path to the YAML config")
+    parser.add_argument(
+        "step",
+        nargs="?",
+        choices=("data", "label", "baseline"),
+        default="data",
+        help="data: download and draw (default); label: make the labelling page; "
+        "baseline: train on --dev and score on --config",
+    )
+    parser.add_argument("--config", default="configs/pilot.yaml", help="study area")
+    parser.add_argument("--dev", default="configs/dev.yaml", help="training area for baseline")
     args = parser.parse_args(argv)
     try:
-        run(load_config(args.config))
-    except (OverpassError, ValueError, requests.RequestException, rasterio.RasterioIOError) as exc:
+        config = load_config(args.config)
+        if args.step == "data":
+            run(config)
+        elif args.step == "label":
+            make_label_page(config)
+        else:
+            run_baseline(load_config(args.dev), config)
+    except (rasterio.RasterioIOError, pyogrio.errors.DataSourceError) as exc:
+        print(f"error: {exc}\nRun the data step for this area first.", file=sys.stderr)
+        return 1
+    except (OverpassError, OSError, ValueError, requests.RequestException) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     return 0

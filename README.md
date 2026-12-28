@@ -5,7 +5,7 @@ human reviewer.
 
 ![Aerial photo and OSM streets](docs/overlay.png)
 
-**Status: day 1.** This is the data pipeline only. There is no detection model yet.
+**Status: day 2.** Data pipeline, labelling page and a baseline without deep learning. No deep model yet.
 
 ## Business question
 
@@ -25,6 +25,13 @@ uv sync
 uv run mapchange --config configs/pilot.yaml
 ```
 
+Train the baseline on the development area and score it on the pilot area:
+
+```bash
+uv run mapchange data --config configs/dev.yaml
+uv run mapchange baseline
+```
+
 The first run downloads the data. Later runs use the files in `data/`. The picture is saved in
 `outputs/`.
 
@@ -37,7 +44,10 @@ The first run downloads the data. Later runs use the files in `data/`. The pictu
 
 Pilot area: about 7 km² in north-east Pflugerville, Texas. A whole neighbourhood was built here
 between the 2022 and 2024 photos, so the area has real map changes, not only simulated ones. It is
-reserved for evaluation and is never used for training.
+never used to train or tune a reported model.
+
+Development area: the west side of Pflugerville, more than 1 km away. All training and tuning
+happens there.
 
 ## Method so far
 
@@ -47,21 +57,52 @@ reserved for evaluation and is never used for training.
    split and redraw streets.
 4. Keep service roads and tracks apart. OSM often leaves them out on purpose, so they are not
    errors.
+5. Baseline: classify each pixel with gradient boosting on hand-made features (colour, NDVI,
+   texture, and how uniform the photo is along a 30 m line), then keep long thin shapes.
+6. Test: pretend that the map is still the 2022 one and check which newer streets are found. New
+   streets are labelled by hand as paved, under construction or not visible in the photo.
 
 ## Results
 
-None yet. Precision and recall will be reported here for a simple baseline and for the deep model,
-on areas the models have not seen.
+Baseline without deep learning, trained on the development area and scored on the pilot area:
+
+| Test | Precision | Recall |
+|---|---|---|
+| All streets, held-out strips of the development area | 0.91 | 0.83 |
+| All streets, pilot area (recall on streets already in the 2022 map) | 0.81 | 0.92 |
+| **New streets, pilot area** | **0.46** | **0.66** |
+
+Recall on new streets depends on what the photo can show:
+
+| Hand label | Length | Recall |
+|---|---|---|
+| Paved | 6.88 km | 0.88 |
+| Under construction | 0.48 km | 0.20 |
+| Not visible | 2.18 km | 0.08 |
+
+![Baseline result](docs/baseline.jpg)
+
+Blue: found. Pink: missed. Orange: false alarm.
+
+- The baseline finds most paved streets, but more than half of its suggestions are wrong. Most false
+  alarms are field edges, dirt tracks and the border of the construction site.
+- Some orange lines follow a real farm road that OSM does not have, so precision against OSM is a
+  little lower than the true precision.
+- On the day of the photo, 2.18 km of paved new streets were visible but not yet in OSM. This is the
+  value a working system could add.
 
 ## Limitations
 
 - The date of an OSM edit is not the date a street was built.
 - The photo is from August 2024. Later construction cannot be seen in it.
+- The features and settings were debugged on the pilot photo before the final split, so its scores
+  may be slightly optimistic.
 - One Texas suburb does not represent other cities, seasons or snow.
 
 ## Next steps
 
-Hand-label a small test area, then measure a simple baseline without deep learning.
+Train a U-Net and score it once on the same area. Target, set before training: precision on new
+streets of at least 0.70, with recall on paved streets no lower than 0.88.
 
 ## Development
 

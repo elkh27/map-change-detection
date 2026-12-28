@@ -39,6 +39,11 @@ class Config:
         return self.data_dir / self.name / f"osm_{label}_{self.osm_dates[label][:10]}.gpkg"
 
     @property
+    def labels_path(self) -> Path:
+        # Labels are small and made by hand, so they live in git, not in data/.
+        return Path("labels") / f"{self.name}_new_streets.csv"
+
+    @property
     def overlay_path(self) -> Path:
         return self.output_dir / f"{self.name}_overlay.png"
 

@@ -17,7 +17,8 @@ from .config import Config
 from .features import compute_features, read_image
 from .labels import LABELS, load_labels, split_streets
 
-THRESHOLDS = np.round(np.arange(0.2, 0.91, 0.05), 2)
+# The steps are finer near 1, because a U-Net is usually very sure of its answers.
+THRESHOLDS = [*np.round(np.arange(0.2, 0.91, 0.05), 2), 0.93, 0.95, 0.97, 0.98, 0.99, 0.995]
 AMBIGUOUS_M = 10.0
 
 
@@ -55,13 +56,17 @@ def score_streets(scene: Scene, detected: np.ndarray, streets: gpd.GeoDataFrame)
     return {"precision": p, "recall": r, "f1": metrics.f1(p, r)}
 
 
-def choose_threshold(scene: Scene, score: np.ndarray) -> tuple[float, dict]:
+def choose_threshold(scene: Scene, score: np.ndarray, verbose: bool = False) -> tuple[float, dict]:
     """Pick the threshold with the best F1. The score must come from pixels not trained on."""
     results = {
         float(t): score_streets(scene, centerlines(score, t), scene.streets["imagery"])
         for t in THRESHOLDS
     }
     best = max(results, key=lambda t: results[t]["f1"])
+    if verbose:
+        for t, values in results.items():
+            mark = "  best" if t == best else ""
+            print(score_line(f"  threshold {t}", values) + f"  F1 {values['f1']:.3f}{mark}")
     return best, results[best]
 
 

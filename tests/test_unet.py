@@ -55,7 +55,12 @@ def test_train_save_load_and_score(tmp_path, monkeypatch):
         pretrained=False, workers=0,
     )  # fmt: skip
     assert details["dev_score"]["f1"] > 0.8
+    tuned = unet.tune_unet(out, dev)
+    assert tuned["dev_score"]["f1"] >= details["dev_score"]["f1"] - 0.02
+    with pytest.raises(ValueError, match="must be chosen on b"):
+        unet.tune_unet(out, test)
     report = unet.score_unet(out, test)
+    assert report["threshold"] == tuned["threshold"]
     assert report["method"] == "unet" and report["test_changes"]["recall_all_new"] > 0.7
     with pytest.raises(ValueError, match="was used to build"):
         unet.score_unet(out, dev)

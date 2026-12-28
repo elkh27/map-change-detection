@@ -206,20 +206,39 @@ def to_work_grid(probability: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
     return cv2.resize(probability, shape[::-1], interpolation=cv2.INTER_AREA)
 
 
-def score_unet(checkpoint: Path, test: Config) -> dict:
+def load_model(checkpoint: Path) -> tuple[torch.nn.Module, dict, torch.device]:
     saved = torch.load(checkpoint, map_location="cpu", weights_only=True)
-    details = saved["details"]
-    if test.name in [*details["train_areas"], details["dev_area"]]:
-        raise ValueError(f"{test.name} was used to build this model")
     device = pick_device()
     model = build_model(pretrained=False)
     model.load_state_dict(saved["weights"])
-    model.to(device)
+    return model.to(device), saved["details"], device
+
+
+def tune_unet(checkpoint: Path, dev: Config) -> dict:
+    """Choose the threshold again on dev, save it in the model file and draw the dev result."""
+    model, details, device = load_model(checkpoint)
+    if dev.name != details["dev_area"]:
+        raise ValueError(f"the threshold must be chosen on {details['dev_area']}, not {dev.name}")
+    print(f"[1/3] Predict {dev.name}, device: {device}")
+    scene = load_scene(dev, with_features=False)
+    score = to_work_grid(predict_photo(model, load_sample(dev).image, device), scene.area.shape)
+    print("[2/3] Try thresholds")
+    details["threshold"], details["dev_score"] = choose_threshold(scene, score, verbose=True)
+    details = json.loads(json.dumps(details, default=float))
+    weights = {k: v.cpu() for k, v in model.state_dict().items()}
+    partial = checkpoint.with_suffix(".partial")
+    torch.save({"weights": weights, "details": details}, partial)
+    partial.replace(checkpoint)
+    return report_test(scene, centerlines(score, details["threshold"]), "unet", details)
+
+
+def score_unet(checkpoint: Path, test: Config) -> dict:
+    model, details, device = load_model(checkpoint)
+    if test.name in [*details["train_areas"], details["dev_area"]]:
+        raise ValueError(f"{test.name} was used to build this model")
     print(f"[1/3] Model {checkpoint}, trained on {', '.join(details['train_areas'])}")
-    print(score_line("dev area", details["dev_score"]))
+    print(score_line("dev area", details["dev_score"]) + f"  threshold {details['threshold']}")
     print(f"[2/3] Score once on {test.name}, device: {device}")
-    sample = load_sample(test)
     scene = load_scene(test, with_features=False)
-    probability = to_work_grid(predict_photo(model, sample.image, device), scene.area.shape)
-    detected = centerlines(probability, details["threshold"])
-    return report_test(scene, detected, "unet", details)
+    score = to_work_grid(predict_photo(model, load_sample(test).image, device), scene.area.shape)
+    return report_test(scene, centerlines(score, details["threshold"]), "unet", details)

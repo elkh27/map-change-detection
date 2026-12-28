@@ -92,6 +92,8 @@ def run_deep(args: argparse.Namespace, config: Config) -> None:
     if args.step == "train":
         areas, dev = load_training(args.train), load_config(args.dev)
         unet.train_unet(areas, dev, config, args.model, epochs=args.epochs)
+    elif args.step == "tune":
+        unet.tune_unet(args.model, load_config(args.dev))
     else:
         unet.score_unet(args.model, config)
 
@@ -101,11 +103,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "step",
         nargs="?",
-        choices=("data", "label", "baseline", "train-data", "train", "unet"),
+        choices=("data", "label", "baseline", "train-data", "train", "tune", "unet"),
         default="data",
         help="data: download and draw (default); label: make the labelling page; "
         "baseline: train on --dev and score on --config; "
         "train-data: download the areas in --train; train: train the U-Net; "
+        "tune: choose the U-Net threshold again on --dev; "
         "unet: score the trained U-Net on --config",
     )
     parser.add_argument("--config", default="configs/pilot.yaml", help="study area")

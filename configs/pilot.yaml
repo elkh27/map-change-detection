@@ -1,0 +1,22 @@
+# Pilot area: north-east Pflugerville, Texas (about 2.7 km x 2.7 km).
+# This area is reserved for evaluation. Never train on it.
+name: pflugerville_ne
+
+# west, south, east, north in EPSG:4326
+bbox: [-97.5575, 30.4445, -97.5295, 30.4685]
+
+# The exact NAIP item is pinned so that every run reads the same pixels.
+naip_item: tx_m_3009736_ne_14_060_20240821
+
+# OSM as it was on these dates. "before" is the date of the previous NAIP flight,
+# "after" is a fixed recent date (not "now") so that results are reproducible.
+osm_dates:
+  before: "2022-06-11T00:00:00Z"
+  imagery: "2024-08-21T00:00:00Z"
+  after: "2026-12-01T00:00:00Z"
+
+# A street counts as new when it is farther than this from every older street.
+match_tolerance_m: 10
+
+data_dir: data
+output_dir: outputs

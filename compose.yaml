@@ -1,0 +1,6 @@
+services:
+  mapchange:
+    build: .
+    volumes:
+      - ./data:/app/data
+      - ./outputs:/app/outputs

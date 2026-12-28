@@ -3,8 +3,7 @@
 Find streets that an aerial photo and OpenStreetMap (OSM) disagree about, and rank them for a
 human reviewer.
 
-<!-- After the first run: copy outputs/pflugerville_ne_overlay.png to docs/overlay.png, then
-     replace this comment with: ![Aerial photo and OSM streets](docs/overlay.png) -->
+![Aerial photo and OSM streets](docs/overlay.png)
 
 **Status: day 1.** This is the data pipeline only. There is no detection model yet.
 

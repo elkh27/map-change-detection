@@ -1,0 +1,39 @@
+{
+  "method": "unet",
+  "test_area": "pflugerville_ne",
+  "match_m": 6.0,
+  "train_areas": [
+    "hutto",
+    "manor",
+    "leander",
+    "kyle",
+    "jarrell",
+    "round_rock"
+  ],
+  "dev_area": "pflugerville_west",
+  "threshold": 0.97,
+  "dev_score": {
+    "precision": 0.9736923690154569,
+    "recall": 0.8964915596783809,
+    "f1": 0.9334985475522237
+  },
+  "epochs": 40,
+  "encoder": "resnet34",
+  "seed": 0,
+  "test_streets": {
+    "precision": 0.9725176245668539,
+    "recall": 0.9723016763822007
+  },
+  "test_changes": {
+    "precision": 0.8758206715438004,
+    "recall_all_new": 0.6748401970030389,
+    "new_km": 9.544565321086845,
+    "candidate_km": 6.3972,
+    "paved_km": 6.879302652518211,
+    "recall_paved": 0.9204479348458406,
+    "under_construction_km": 0.48144388289199097,
+    "recall_under_construction": 0.12448132780082988,
+    "not_visible_km": 2.183818785676642,
+    "recall_not_visible": 0.022872827081427266
+  }
+}

@@ -5,8 +5,9 @@ human reviewer.
 
 ![Aerial photo and OSM streets](docs/overlay.png)
 
-**Status: day 3.** Data pipeline, hand labels, a scored baseline and U-Net training code. The U-Net has
-no test score yet.
+**Result:** on an area it had never seen, a U-Net found 92% of the new paved streets, and 88% of the
+street length it suggested was correct. A baseline without deep learning found 88%, but only 46% of
+its suggestions were correct.
 
 ## Business question
 
@@ -81,45 +82,48 @@ OSM snapshots are kept in `data/`, so every run uses the same map. Photos are do
 
 ## Results
 
-Baseline without deep learning, trained on the development area and scored on the pilot area:
+The test pretends that the map is still the 2022 one. Both methods use the same scoring code and the
+same area, which was not used to train or tune them. The U-Net target and its threshold were
+committed before the test, and the test was run once.
 
-| Test | Precision | Recall |
+| New streets, pilot area | Baseline | U-Net | Target |
+|---|---|---|---|
+| **Precision** | 0.46 | **0.88** | 0.70 |
+| **Recall, paved** (6.88 km) | 0.88 | **0.92** | 0.88 |
+| Recall, under construction (0.48 km) | 0.20 | 0.12 | |
+| Recall, not visible in the photo (2.18 km) | 0.08 | 0.02 | |
+| Recall, all new streets (9.54 km) | 0.66 | 0.67 | |
+
+| All streets, pilot area | Baseline | U-Net |
 |---|---|---|
-| All streets, held-out strips of the development area | 0.91 | 0.83 |
-| All streets, pilot area (recall on streets already in the 2022 map) | 0.81 | 0.92 |
-| **New streets, pilot area** | **0.46** | **0.66** |
+| Precision | 0.81 | 0.97 |
+| Recall on streets already in the 2022 map | 0.92 | 0.97 |
 
-Recall on new streets depends on what the photo can show:
+![U-Net result](docs/unet.jpg)
 
-| Hand label | Length | Recall |
-|---|---|---|
-| Paved | 6.88 km | 0.88 |
-| Under construction | 0.48 km | 0.20 |
-| Not visible | 2.18 km | 0.08 |
+Blue: found. Pink: missed. Orange: false alarm. The same picture for the baseline is
+[docs/baseline.jpg](docs/baseline.jpg). All numbers are in [docs/results](docs/results).
 
-![Baseline result](docs/baseline.jpg)
-
-Blue: found. Pink: missed. Orange: false alarm.
-
-- The baseline finds most paved streets, but more than half of its suggestions are wrong. Most false
-  alarms are field edges, dirt tracks and the border of the construction site.
-- Some orange lines follow a real farm road that OSM does not have, so precision against OSM is a
-  little lower than the true precision.
-- On the day of the photo, 2.18 km of paved new streets were visible but not yet in OSM. This is the
-  value a working system could add.
+- **Value:** on the day of the photo, 2.18 km of paved new streets were not yet in OSM. The U-Net
+  finds 75% of them (1.6 km).
+- **False alarms:** about 670 m of the 790 m of false alarms is one real farm road that OSM does not
+  have. The field edges that confused the baseline are gone.
+- **Misses:** most missed streets are bare soil in the photo. Among paved streets, the model misses
+  parts of the building site, and one side of wide roads that OSM draws as two lines.
 
 ## Limitations
 
 - The date of an OSM edit is not the date a street was built.
 - The photo is from August 2024. Later construction cannot be seen in it.
-- The features and settings were debugged on the pilot photo before the final split, so its scores
-  may be slightly optimistic.
+- The test is one area of 7 km² with 9.5 km of new streets, so the scores have a wide margin.
+- The pilot area was not used for training or tuning, but it did influence choices: the baseline code
+  was debugged on its photo, and training areas were picked for the kinds of places where the
+  baseline failed. The scores may be slightly optimistic.
 - One Texas suburb does not represent other cities, seasons or snow.
 
 ## Next steps
 
-Train a U-Net and score it once on the same area. Target, set before training: precision on new
-streets of at least 0.70, with recall on paved streets no lower than 0.88.
+Turn the detected pixels into street lines, rank them for a reviewer, and publish an API and a map.
 
 ## Development
 

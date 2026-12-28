@@ -1,0 +1,27 @@
+{
+  "train_area": "pflugerville_west",
+  "test_area": "pflugerville_ne",
+  "threshold": 0.5,
+  "match_m": 6.0,
+  "dev_held_out": {
+    "precision": 0.9139686509176975,
+    "recall": 0.834203294706079,
+    "f1": 0.8722662112982987
+  },
+  "test_streets": {
+    "precision": 0.8075861828088435,
+    "recall": 0.9209964155110613
+  },
+  "test_changes": {
+    "precision": 0.4559206571829293,
+    "recall_all_new": 0.6601697579377555,
+    "new_km": 9.544565321086845,
+    "candidate_km": 11.978399999999999,
+    "paved_km": 6.879302652518211,
+    "recall_paved": 0.8762361838278069,
+    "under_construction_km": 0.48144388289199097,
+    "recall_under_construction": 0.2012448132780083,
+    "not_visible_km": 2.183818785676642,
+    "recall_not_visible": 0.08096980786825252
+  }
+}

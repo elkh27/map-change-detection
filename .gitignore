@@ -3,5 +3,10 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .DS_Store
-data/
+# Photos are large and can be downloaded again. OSM snapshots are small, and keeping them means
+# that every run uses exactly the same map.
+data/**
+!data/**/
+!data/**/*.gpkg
+models/
 outputs/

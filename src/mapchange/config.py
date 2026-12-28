@@ -7,7 +7,7 @@ from pathlib import Path
 
 import yaml
 
-REQUIRED_DATES = ("before", "imagery", "after")
+REQUIRED_DATES = ("imagery", "after")  # "before" is only needed to look for map changes.
 
 
 @dataclass(frozen=True)
@@ -46,6 +46,23 @@ class Config:
     @property
     def overlay_path(self) -> Path:
         return self.output_dir / f"{self.name}_overlay.png"
+
+
+def load_training(path: str | Path) -> list[Config]:
+    """Read the list of training areas. They have no "before" date."""
+    raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    return [
+        Config(
+            name=area["name"],
+            bbox=tuple(float(v) for v in area["bbox"]),
+            naip_item=area["naip_item"],
+            osm_dates={"imagery": str(area["photo_date"]), "after": str(raw["osm_after"])},
+            match_tolerance_m=10.0,
+            data_dir=Path(raw["data_dir"]),
+            output_dir=Path(raw["output_dir"]),
+        )
+        for area in raw["areas"]
+    ]
 
 
 def load_config(path: str | Path) -> Config:

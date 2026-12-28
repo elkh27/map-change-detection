@@ -5,7 +5,8 @@ human reviewer.
 
 ![Aerial photo and OSM streets](docs/overlay.png)
 
-**Status: day 2.** Data pipeline, labelling page and a baseline without deep learning. No deep model yet.
+**Status: day 3.** Data pipeline, hand labels, a scored baseline and U-Net training code. The U-Net has
+no test score yet.
 
 ## Business question
 
@@ -32,6 +33,15 @@ uv run mapchange data --config configs/dev.yaml
 uv run mapchange baseline
 ```
 
+Train the U-Net (on a free Kaggle GPU: `notebooks/train_kaggle.ipynb`) and score it:
+
+```bash
+uv sync --extra deep
+uv run mapchange train-data
+uv run mapchange train
+uv run mapchange unet
+```
+
 The first run downloads the data. Later runs use the files in `data/`. The picture is saved in
 `outputs/`.
 
@@ -46,8 +56,13 @@ Pilot area: about 7 km² in north-east Pflugerville, Texas. A whole neighbourhoo
 between the 2022 and 2024 photos, so the area has real map changes, not only simulated ones. It is
 never used to train or tune a reported model.
 
-Development area: the west side of Pflugerville, more than 1 km away. All training and tuning
-happens there.
+Development area: the west side of Pflugerville, more than 1 km away. The baseline is trained and
+tuned here. The U-Net is only tuned here.
+
+Training areas for the U-Net: six areas in towns around Austin, listed in `configs/train.yaml`. The
+code refuses a training area that is closer than 1 km to the development or pilot area.
+
+OSM snapshots are kept in `data/`, so every run uses the same map. Photos are downloaded.
 
 ## Method so far
 
@@ -59,7 +74,9 @@ happens there.
    errors.
 5. Baseline: classify each pixel with gradient boosting on hand-made features (colour, NDVI,
    texture, and how uniform the photo is along a 30 m line), then keep long thin shapes.
-6. Test: pretend that the map is still the 2022 one and check which newer streets are found. New
+6. U-Net: a ResNet-34 encoder with ImageNet weights, four input bands and random 307 m crops. Streets
+   that were mapped after the photo date are ignored in training, because the photo may show them.
+7. Test: pretend that the map is still the 2022 one and check which newer streets are found. New
    streets are labelled by hand as paved, under construction or not visible in the photo.
 
 ## Results

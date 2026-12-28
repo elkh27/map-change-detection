@@ -26,34 +26,40 @@ MIN_CENTERLINE_M = 40
 class Area:
     """One study area, ready for training or prediction."""
 
-    features: np.ndarray  # (rows, cols, n_features)
+    shape: tuple[int, int]
     transform: Affine
     main: gpd.GeoDataFrame  # streets that the photo should show
     ambiguous: gpd.GeoDataFrame  # driveways, parking aisles, tracks
-
-    @property
-    def shape(self) -> tuple[int, int]:
-        return self.features.shape[:2]
+    features: np.ndarray | None = None  # (rows, cols, n_features), only for the baseline
 
 
-def training_target(area: Area) -> np.ndarray:
+def road_target(
+    shape: tuple[int, int],
+    transform: Affine,
+    main: gpd.GeoDataFrame,
+    *unsure: gpd.GeoDataFrame,
+) -> np.ndarray:
     """Turn OSM centre lines into pixel labels.
 
     OSM gives a line, not a width. Pixels near the line are road, pixels far away are not, and
-    the ring between them is ignored instead of guessed. Driveways and parking are ignored too.
+    the ring between them is ignored instead of guessed. Streets in `unsure` are ignored too.
     """
 
     def near(roads: gpd.GeoDataFrame, distance: float) -> np.ndarray:
         if roads.empty:
-            return np.zeros(area.shape, bool)
+            return np.zeros(shape, bool)
         shapes = roads.geometry.buffer(distance)
-        return rasterize(shapes, out_shape=area.shape, transform=area.transform).astype(bool)
+        return rasterize(shapes, out_shape=shape, transform=transform).astype(bool)
 
-    target = np.full(area.shape, BACKGROUND, dtype="uint8")
-    target[near(area.main, UNSURE_HALF_WIDTH_M)] = IGNORE
-    target[near(area.ambiguous, UNSURE_HALF_WIDTH_M)] = IGNORE
-    target[near(area.main, ROAD_HALF_WIDTH_M)] = ROAD
+    target = np.full(shape, BACKGROUND, dtype="uint8")
+    for roads in (main, *unsure):
+        target[near(roads, UNSURE_HALF_WIDTH_M)] = IGNORE
+    target[near(main, ROAD_HALF_WIDTH_M)] = ROAD
     return target
+
+
+def training_target(area: Area) -> np.ndarray:
+    return road_target(area.shape, area.transform, area.main, area.ambiguous)
 
 
 def train(

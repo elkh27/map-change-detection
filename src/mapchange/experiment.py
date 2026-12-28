@@ -1,4 +1,4 @@
-"""Train the baseline on one area and score it on another area that it has never seen."""
+"""Score street detections on an area that the model has never seen."""
 
 from __future__ import annotations
 
@@ -31,14 +31,15 @@ class Scene:
     to_ambiguous: np.ndarray
 
 
-def load_scene(config: Config) -> Scene:
+def load_scene(config: Config, with_features: bool = True) -> Scene:
     image, transform, crs = read_image(config.imagery_path)
     streets = {}
     for label in config.osm_dates:
         roads = gpd.read_file(config.osm_path(label)).to_crs(crs)
         streets[label] = roads[roads["role"] == "main"]
     ambiguous = roads[roads["role"] == "ambiguous"]
-    area = Area(compute_features(image), transform, streets["imagery"], ambiguous)
+    features = compute_features(image) if with_features else None
+    area = Area(image.shape[:2], transform, streets["imagery"], ambiguous, features)
     border = gpd.GeoSeries([box(*config.bbox)], crs="EPSG:4326").to_crs(crs).iloc[0]
     fair = metrics.scoring_area(border, area.shape, transform)
     to_ambiguous = metrics.distance_to_roads(ambiguous, area.shape, transform)
@@ -54,9 +55,8 @@ def score_streets(scene: Scene, detected: np.ndarray, streets: gpd.GeoDataFrame)
     return {"precision": p, "recall": r, "f1": metrics.f1(p, r)}
 
 
-def choose_threshold(scene: Scene) -> tuple[float, dict]:
-    """Pick the threshold with the best F1 on held-out strips of the development area."""
-    score = cross_predict(scene.area)
+def choose_threshold(scene: Scene, score: np.ndarray) -> tuple[float, dict]:
+    """Pick the threshold with the best F1. The score must come from pixels not trained on."""
     results = {
         float(t): score_streets(scene, centerlines(score, t), scene.streets["imagery"])
         for t in THRESHOLDS
@@ -94,7 +94,7 @@ def score_changes(scene: Scene, detected: np.ndarray) -> tuple[dict, np.ndarray]
     return result, candidates
 
 
-def draw_result(scene: Scene, detected: np.ndarray, candidates: np.ndarray) -> None:
+def draw_result(scene: Scene, detected: np.ndarray, candidates: np.ndarray, method: str) -> None:
     """Photo with hits (blue), missed streets (pink) and false alarms (orange)."""
     shape, transform = scene.area.shape, scene.area.transform
     today = scene.streets["after"]
@@ -109,14 +109,46 @@ def draw_result(scene: Scene, detected: np.ndarray, candidates: np.ndarray) -> N
     alarm = candidates & (to_today > metrics.MATCH_M)
     for mask, bgr in ((missed, (149, 45, 255)), (hit, (243, 211, 25)), (alarm, (0, 120, 255))):
         canvas[cv2.dilate(mask.astype("uint8"), np.ones((5, 5), "uint8")) > 0] = bgr
-    path = scene.config.output_dir / f"{scene.config.name}_baseline.jpg"
+    path = scene.config.output_dir / f"{scene.config.name}_{method}.jpg"
     path.parent.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(str(path), canvas, [cv2.IMWRITE_JPEG_QUALITY, 88])
     print(f"      saved {path}  (blue: found, pink: missed, orange: false alarm)")
 
 
-def _line(name: str, values: dict) -> str:
+def score_line(name: str, values: dict) -> str:
     return f"      {name:<34} precision {values['precision']:.2f}  recall {values['recall']:.2f}"
+
+
+def report_test(scene: Scene, detected: np.ndarray, method: str, details: dict) -> dict:
+    """Print the test scores and save them with a picture. Every method uses this same code."""
+    config = scene.config
+    old = score_streets(scene, detected, scene.streets["after"])
+    old["recall"] = metrics.recall(scene.streets["before"], detected, scene.area.transform)
+    old.pop("f1")  # Precision and recall use different street sets here, so F1 has no meaning.
+    changes, candidates = score_changes(scene, detected)
+    print(score_line("all streets (recall: old ones)", old))
+    print(score_line("map changes", {**changes, "recall": changes["recall_all_new"]}))
+    for label in LABELS:
+        if f"recall_{label}" in changes:
+            km, value = changes[f"{label}_km"], changes[f"recall_{label}"]
+            print(f"        new, {label:<20} {km:5.2f} km    recall {value:.2f}")
+
+    print("[3/3] Result files")
+    draw_result(scene, detected, candidates, method)
+    report = {
+        "method": method,
+        "test_area": config.name,
+        "match_m": metrics.MATCH_M,
+        **details,
+        "test_streets": old,
+        "test_changes": changes,
+    }
+    path = config.output_dir / f"{config.name}_{method}.json"
+    # NaN is not valid JSON, so an empty group is written as null.
+    clean = json.loads(json.dumps(report, default=float), parse_constant=lambda _: None)
+    path.write_text(json.dumps(clean, indent=2) + "\n", encoding="utf-8")
+    print(f"      saved {path}")
+    return clean
 
 
 def run_baseline(dev: Config, test: Config) -> dict:
@@ -124,38 +156,12 @@ def run_baseline(dev: Config, test: Config) -> dict:
         raise ValueError("train and test areas must be different")
     print(f"[1/3] Train and tune on {dev.name}")
     scene = load_scene(dev)
-    threshold, dev_score = choose_threshold(scene)
+    threshold, dev_score = choose_threshold(scene, cross_predict(scene.area))
     model = train(scene.area.features, training_target(scene.area))
-    print(_line("held-out strips", dev_score) + f"  threshold {threshold:.2f}")
+    print(score_line("held-out strips", dev_score) + f"  threshold {threshold:.2f}")
 
     print(f"[2/3] Score once on {test.name}")
     scene = load_scene(test)
     detected = centerlines(predict(model, scene.area.features), threshold)
-    old = score_streets(scene, detected, scene.streets["after"])
-    old["recall"] = metrics.recall(scene.streets["before"], detected, scene.area.transform)
-    old.pop("f1")  # Precision and recall use different street sets here, so F1 has no meaning.
-    changes, candidates = score_changes(scene, detected)
-    print(_line("all streets (recall: old ones)", old))
-    print(_line("map changes", {**changes, "recall": changes["recall_all_new"]}))
-    for label in LABELS:
-        if f"recall_{label}" in changes:
-            km, value = changes[f"{label}_km"], changes[f"recall_{label}"]
-            print(f"        new, {label:<20} {km:5.2f} km    recall {value:.2f}")
-
-    print("[3/3] Result files")
-    draw_result(scene, detected, candidates)
-    report = {
-        "train_area": dev.name,
-        "test_area": test.name,
-        "threshold": threshold,
-        "match_m": metrics.MATCH_M,
-        "dev_held_out": dev_score,
-        "test_streets": old,
-        "test_changes": changes,
-    }
-    path = test.output_dir / f"{test.name}_baseline.json"
-    # NaN is not valid JSON, so an empty group is written as null.
-    clean = json.loads(json.dumps(report, default=float), parse_constant=lambda _: None)
-    path.write_text(json.dumps(clean, indent=2) + "\n", encoding="utf-8")
-    print(f"      saved {path}")
-    return clean
+    details = {"train_area": dev.name, "threshold": threshold, "dev_held_out": dev_score}
+    return report_test(scene, detected, "baseline", details)

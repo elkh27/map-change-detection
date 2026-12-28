@@ -1,0 +1,35 @@
+# Training areas for the deep model, all in growing towns around Austin, Texas.
+# They were chosen for the cases where the baseline fails: field edges, dirt roads, building
+# sites, quarries and tree shade. None is closer than 1 km to the dev or the pilot area.
+#
+# photo_date is the flight date of the pinned NAIP item. OSM is read on that date and today.
+
+osm_after: "2026-12-01T00:00:00Z"
+data_dir: data
+output_dir: outputs
+
+areas:
+  - name: hutto  # new subdivisions next to ploughed fields
+    bbox: [-97.546, 30.500, -97.514, 30.532]
+    naip_item: tx_m_3009728_se_14_060_20240821
+    photo_date: "2024-08-21T00:00:00Z"
+  - name: manor  # suburbs, a railway and open fields
+    bbox: [-97.546, 30.330, -97.514, 30.361]
+    naip_item: tx_m_3009744_ne_14_060_20240821
+    photo_date: "2024-08-21T00:00:00Z"
+  - name: leander  # hills, dense trees and white building sites
+    bbox: [-97.842, 30.596, -97.812, 30.625]
+    naip_item: tx_m_3009726_nw_14_060_20240822
+    photo_date: "2024-08-22T00:00:00Z"
+  - name: kyle  # motorway, industry and rural lots
+    bbox: [-97.850, 30.010, -97.820, 30.040]
+    naip_item: tx_m_3009758_sw_14_060_20240822
+    photo_date: "2024-08-22T00:00:00Z"
+  - name: jarrell  # farmland in November, with large building sites
+    bbox: [-97.601, 30.814, -97.569, 30.845]
+    naip_item: tx_m_3009712_nw_14_060_20241111
+    photo_date: "2024-11-11T00:00:00Z"
+  - name: round_rock  # older streets under trees
+    bbox: [-97.626, 30.499, -97.597, 30.527]
+    naip_item: tx_m_3009728_sw_14_060_20240821
+    photo_date: "2024-08-21T00:00:00Z"

@@ -1,0 +1,28 @@
+{
+  "method": "baseline",
+  "test_area": "san_antonio_west",
+  "match_m": 6.0,
+  "train_area": "pflugerville_west",
+  "threshold": 0.5,
+  "dev_held_out": {
+    "precision": 0.9139686509176975,
+    "recall": 0.834203294706079,
+    "f1": 0.8722662112982987
+  },
+  "test_streets": {
+    "precision": 0.8470410065237651,
+    "recall": 0.8907362622598415
+  },
+  "test_changes": {
+    "precision": 0.6386602733843841,
+    "recall_all_new": 0.5241052589673155,
+    "new_km": 25.115261000893106,
+    "candidate_km": 16.767599999999998,
+    "paved_km": 19.836159877526125,
+    "recall_paved": 0.6639947570074611,
+    "under_construction_km": 3.776931878996142,
+    "recall_under_construction": 0.0,
+    "not_visible_km": 1.502169244370836,
+    "recall_not_visible": 0.0
+  }
+}

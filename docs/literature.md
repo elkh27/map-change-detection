@@ -38,5 +38,8 @@ A small run on a CPU (frozen encoder, 270 steps, four training areas) on the dev
 | First U-Net, road surface | 0.97 | 0.90 | 0.93 |
 | With the centre-line output | 0.98 | 0.97 | 0.97 |
 
-This is a development score. The full model gets one final test on a new area in San Antonio, together
-with the first U-Net.
+## Final test
+
+The full model was trained on a GPU and scored once in west San Antonio, together with the first
+U-Net. Recall on paved new streets went from 0.92 to 0.99, and precision from 0.98 to 0.99. Recall on
+streets under construction fell from 0.51 to 0.14.

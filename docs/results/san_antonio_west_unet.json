@@ -1,0 +1,39 @@
+{
+  "method": "unet",
+  "test_area": "san_antonio_west",
+  "match_m": 6.0,
+  "train_areas": [
+    "hutto",
+    "manor",
+    "leander",
+    "kyle",
+    "jarrell",
+    "round_rock"
+  ],
+  "dev_area": "pflugerville_west",
+  "threshold": 0.97,
+  "dev_score": {
+    "precision": 0.9736923690154569,
+    "recall": 0.8964915596783809,
+    "f1": 0.9334985475522237
+  },
+  "epochs": 40,
+  "encoder": "resnet34",
+  "seed": 0,
+  "test_streets": {
+    "precision": 0.9885159500693481,
+    "recall": 0.93863361547763
+  },
+  "test_changes": {
+    "precision": 0.981942889137738,
+    "recall_all_new": 0.8034157410724949,
+    "new_km": 25.115261000893106,
+    "candidate_km": 17.145599999999998,
+    "paved_km": 19.836159877526125,
+    "recall_paved": 0.9196914700544465,
+    "under_construction_km": 3.776931878996142,
+    "recall_under_construction": 0.5130917746627877,
+    "not_visible_km": 1.502169244370836,
+    "recall_not_visible": 0.0
+  }
+}

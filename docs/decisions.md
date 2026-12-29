@@ -17,4 +17,6 @@ Short reasons for choices that a reviewer may ask about.
 | ImageNet weights, no SpaceNet step | SpaceNet is about 8 GB, from a different sensor and with share-alike terms; NAIP areas are closer to the test | Its hand-drawn street labels |
 | OSM snapshots in git | Same map for everyone, and Kaggle does not need Overpass | A few MB in the repository |
 | U-Net on a 0.6 m photo, scored on the 1.2 m grid | Full detail for the model, the same scoring code as the baseline | One resize step |
+| Add a thin centre-line output | The road surface joins the two sides of a divided road; see `literature.md` | One more output to train |
+| New test area for the new model | The pilot errors led to this model, so the pilot is no longer an unseen test | More hand labels |
 | Three visibility labels for new streets | A street that the photo cannot show is not a model error | Manual work, about 100 pieces |

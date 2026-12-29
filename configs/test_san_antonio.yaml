@@ -1,0 +1,19 @@
+# Second test area: west San Antonio, Texas, 120 km from every training area.
+# The pilot area has been used for its one final test, and its errors led to the centre-line
+# model. So that model needs an area that nobody has looked at yet. Never train or tune on it.
+name: san_antonio_west
+
+# west, south, east, north in EPSG:4326
+bbox: [-98.789, 29.467, -98.760, 29.493]
+
+naip_item: tx_m_2909834_ne_14_060_20241008
+
+osm_dates:
+  before: "2022-06-07T00:00:00Z"
+  imagery: "2024-10-08T00:00:00Z"
+  after: "2026-12-01T00:00:00Z"
+
+match_tolerance_m: 10
+
+data_dir: data
+output_dir: outputs

@@ -19,6 +19,9 @@ from .osm import OverpassError, fetch_osm
 from .overlay import draw_overlay
 from .training_data import check_separation, fetch_area
 
+# No training area may be near any of these.
+TEST_AREAS = ("configs/pilot.yaml", "configs/test_san_antonio.yaml")
+
 
 def run(config: Config) -> dict[str, float]:
     if "before" not in config.osm_dates:
@@ -91,7 +94,8 @@ def run_deep(args: argparse.Namespace, config: Config) -> None:
         ) from exc
     if args.step == "train":
         areas, dev = load_training(args.train), load_config(args.dev)
-        unet.train_unet(areas, dev, config, args.model, epochs=args.epochs)
+        held_out = [load_config(path) for path in TEST_AREAS]
+        unet.train_unet(areas, dev, held_out, args.model, epochs=args.epochs)
     elif args.step == "tune":
         unet.tune_unet(args.model, load_config(args.dev))
     else:
@@ -114,7 +118,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--config", default="configs/pilot.yaml", help="study area")
     parser.add_argument("--dev", default="configs/dev.yaml", help="area for tuning")
     parser.add_argument("--train", default="configs/train.yaml", help="training areas for U-Net")
-    parser.add_argument("--model", default="models/unet.pt", type=Path, help="U-Net weights file")
+    parser.add_argument(
+        "--model", default="models/unet_center.pt", type=Path, help="U-Net weights file"
+    )
     parser.add_argument("--epochs", default=40, type=int)
     args = parser.parse_args(argv)
     try:
@@ -127,7 +133,7 @@ def main(argv: list[str] | None = None) -> int:
             run_baseline(load_config(args.dev), config)
         elif args.step == "train-data":
             areas, dev = load_training(args.train), load_config(args.dev)
-            check_separation(areas, [dev, config])
+            check_separation(areas, [dev, *(load_config(path) for path in TEST_AREAS)])
             for area in [*areas, dev]:
                 print(f"{area.name}: photo and OSM", flush=True)
                 fetch_area(area)

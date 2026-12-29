@@ -102,11 +102,15 @@ def cross_predict(area: Area, folds: int = 4) -> np.ndarray:
     return score
 
 
-def centerlines(score: np.ndarray, threshold: float) -> np.ndarray:
-    """Return a one-pixel-wide mask of street centre lines."""
+def centerlines(score: np.ndarray, threshold: float, close_px: int = 7) -> np.ndarray:
+    """Return a one-pixel-wide mask of street centre lines.
+
+    close_px=7 (8 m) repairs broken road surfaces, but it also joins the two sides of a divided
+    road. Use 3 when the score already describes centre lines.
+    """
     mask = (score >= threshold).astype("uint8")
     # Close gaps from cars and shadows, then drop thin bridges to driveways.
-    close, open_ = (cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (s, s)) for s in (7, 3))
+    close, open_ = (cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (s, s)) for s in (close_px, 3))
     mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, close)
     mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, open_)
     skeleton = skeletonize(mask.astype(bool))

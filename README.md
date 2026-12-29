@@ -40,7 +40,7 @@ Train the U-Net (on a free Kaggle GPU: `notebooks/train_kaggle.ipynb`) and score
 uv sync --extra deep
 uv run mapchange train-data
 uv run mapchange train
-uv run mapchange unet
+uv run mapchange unet --config configs/test_san_antonio.yaml
 ```
 
 The first run downloads the data. Later runs use the files in `data/`. The picture is saved in
@@ -123,7 +123,13 @@ Blue: found. Pink: missed. Orange: false alarm. The same picture for the baselin
 
 ## Next steps
 
-Turn the detected pixels into street lines, rank them for a reviewer, and publish an API and a map.
+1. Score the second model once on a new area. The first U-Net drew one line for the two sides of a
+   divided road, because our labels left the space between them undefined. A second output now learns
+   a thin centre line. In a small check on the development area, recall went from 0.90 to 0.97 with
+   the same precision. The final test is in west San Antonio (`configs/test_san_antonio.yaml`), a
+   city that no model has seen. See [docs/literature.md](docs/literature.md).
+2. Turn the detected pixels into street lines, rank them for a reviewer, and publish an API and a
+   map.
 
 ## Development
 

@@ -9,15 +9,20 @@ import geopandas as gpd
 import numpy as np
 import rasterio
 import rasterio.features
+from scipy.ndimage import distance_transform_edt
 from shapely.geometry import box
 
-from .baseline import IGNORE, ROAD, road_target
+from .baseline import IGNORE, ROAD, UNSURE_HALF_WIDTH_M, road_target
 from .compare import added_roads
 from .config import Config
 from .imagery import fetch_imagery
 from .osm import fetch_osm
 
 MIN_GAP_M = 1000
+CENTER_SIGMA_M = (
+    1.8  # OSM lines are often a metre or two off, so the target is soft, not a hard line.
+)
+CENTER_MAX = 254  # 255 is IGNORE.
 
 
 @dataclass
@@ -27,6 +32,7 @@ class Sample:
     name: str
     image: np.ndarray  # (rows, cols, 4) uint8, 0.6 m pixels
     target: np.ndarray  # (rows, cols) uint8: ROAD, BACKGROUND or IGNORE
+    center: np.ndarray  # (rows, cols) uint8: 0 to 254 near a centre line, or IGNORE
 
 
 def check_separation(train: list[Config], held_out: list[Config], min_gap_m=MIN_GAP_M) -> None:
@@ -51,6 +57,29 @@ def fetch_area(config: Config, pause_s: float = 5) -> None:
             time.sleep(pause_s)  # Overpass is a free shared server.
 
 
+def center_target(
+    shape: tuple[int, int], transform, main: gpd.GeoDataFrame, *unsure: gpd.GeoDataFrame
+) -> np.ndarray:
+    """Soft centre lines: 1 on the OSM line, falling to about 0 four metres away.
+
+    The road target ignores a wide ring around each line, so nothing tells the model that the
+    space between the two sides of a divided road is not road. Here that space is background.
+    """
+    if main.empty:
+        value = np.zeros(shape, "uint8")
+    else:
+        lines = rasterio.features.rasterize(main.geometry, out_shape=shape, transform=transform)
+        distance = distance_transform_edt(lines == 0) * transform.a
+        value = np.round(CENTER_MAX * np.exp(-(distance**2) / (2 * CENTER_SIGMA_M**2)))
+        value = value.astype("uint8")
+    for roads in unsure:
+        if not roads.empty:
+            shapes = roads.geometry.buffer(UNSURE_HALF_WIDTH_M)
+            near = rasterio.features.rasterize(shapes, out_shape=shape, transform=transform) == 1
+            value[near & (value < CENTER_MAX // 10)] = IGNORE
+    return value
+
+
 def load_sample(config: Config) -> Sample:
     with rasterio.open(config.imagery_path) as src:
         image = np.moveaxis(src.read(), 0, -1)
@@ -63,18 +92,23 @@ def load_sample(config: Config) -> Sample:
     mapped_later = added_roads(main["imagery"], main["after"], config.match_tolerance_m)
     shape = image.shape[:2]
     target = road_target(shape, transform, main["imagery"], ambiguous, mapped_later)
+    center = center_target(shape, transform, main["imagery"], ambiguous, mapped_later)
 
     # The photo is a little larger than the study area, and OSM is cut at the border.
     border = gpd.GeoSeries([box(*config.bbox)], crs="EPSG:4326").to_crs(crs)
     outside = rasterio.features.geometry_mask(border, shape, transform)
     target[outside] = IGNORE
-    return Sample(config.name, image, target)
+    center[outside] = IGNORE
+    return Sample(config.name, image, target, center)
 
 
 def random_crop(
     sample: Sample, size: int, rng: np.random.Generator, road_share: float = 0.6
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Cut one square. Most squares contain a street; the rest teach what is not a street."""
+    """Return a photo crop and its two labels as (size, size, 2): road and centre line.
+
+    Most squares contain a street; the rest teach what is not a street.
+    """
     rows, cols = sample.target.shape
     row, col = rng.integers(rows), rng.integers(cols)
     if rng.random() < road_share:
@@ -86,7 +120,7 @@ def random_crop(
     top = int(np.clip(row - rng.integers(size), 0, rows - size))
     left = int(np.clip(col - rng.integers(size), 0, cols - size))
     window = np.s_[top : top + size, left : left + size]
-    return sample.image[window], sample.target[window]
+    return sample.image[window], np.stack([sample.target[window], sample.center[window]], -1)
 
 
 def augment(

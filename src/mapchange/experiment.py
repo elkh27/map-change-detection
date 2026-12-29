@@ -56,10 +56,12 @@ def score_streets(scene: Scene, detected: np.ndarray, streets: gpd.GeoDataFrame)
     return {"precision": p, "recall": r, "f1": metrics.f1(p, r)}
 
 
-def choose_threshold(scene: Scene, score: np.ndarray, verbose: bool = False) -> tuple[float, dict]:
+def choose_threshold(
+    scene: Scene, score: np.ndarray, verbose: bool = False, close_px: int = 7
+) -> tuple[float, dict]:
     """Pick the threshold with the best F1. The score must come from pixels not trained on."""
     results = {
-        float(t): score_streets(scene, centerlines(score, t), scene.streets["imagery"])
+        float(t): score_streets(scene, centerlines(score, t, close_px), scene.streets["imagery"])
         for t in THRESHOLDS
     }
     best = max(results, key=lambda t: results[t]["f1"])

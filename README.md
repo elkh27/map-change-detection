@@ -44,6 +44,19 @@ uv run mapchange train
 uv run mapchange unet --config configs/test_san_antonio.yaml
 ```
 
+Make the ranked list and the review page. The second command is a test, because it pretends that the
+map is still the 2022 one:
+
+```bash
+uv run mapchange data --config configs/pilot.yaml
+uv run mapchange suggest --config configs/pilot.yaml --map before
+uv run mapchange suggest --config configs/pilot.yaml --map after
+```
+
+Open the `.html` file from `outputs/` in a browser. It works offline. Accept or reject with the keys
+1 and 2, download the decisions and put the CSV in `labels/`. The next run then reports how many of
+the first suggestions you accepted. The `.geojson` file opens in QGIS.
+
 The first run downloads the data. Later runs use the files in `data/`. The picture is saved in
 `outputs/`.
 
@@ -51,7 +64,7 @@ The first run downloads the data. Later runs use the files in `data/`. The pictu
 
 | Data | Detail | Licence |
 |---|---|---|
-| USDA NAIP aerial photo | August to November 2024, 0.6 m per pixel, RGB + near infrared, from Microsoft Planetary Computer | Public domain; credit USDA |
+| USDA NAIP aerial photo | August to November 2024, and June 2022 for the development and test areas, 0.6 m per pixel, RGB + near infrared, from Microsoft Planetary Computer | Public domain; credit USDA |
 | OpenStreetMap | Snapshots of June 2022, the photo date and 2026-12-01, from the Overpass API | ODbL; credit "© OpenStreetMap contributors" |
 
 Pilot area: about 7 km² in north-east Pflugerville, Texas. A whole neighbourhood was built here
@@ -73,7 +86,7 @@ code refuses a training area that is closer than 1 km to the development or pilo
 
 OSM snapshots are kept in `data/`, so every run uses the same map. Photos are downloaded.
 
-## Method so far
+## Method
 
 1. Read only the needed window of the NAIP image, on its original pixel grid.
 2. Get OSM streets as they were on three fixed dates.
@@ -88,6 +101,13 @@ OSM snapshots are kept in `data/`, so every run uses the same map. Photos are do
    It has two outputs: the road surface and a thin centre line.
 7. Test: pretend that the map is still the 2022 one and check which newer streets are found. New
    streets are labelled by hand as paved, under construction or not visible in the photo.
+8. Suggestions: thin the centre-line score to one pixel, turn it into lines that end at junctions,
+   and remove what the map already has. Each remaining line is one suggestion.
+9. Confidence: a logistic regression on two values, the road surface score and the road width. It is
+   learned on the development area only. Suggestions are sorted by it.
+10. Age: the model also reads the 2022 photo. A road that is in both photos is an old road that the
+    map has missed. A road that is only in the 2024 photo is new.
+11. The other direction: mapped streets where the model sees no street are listed too.
 
 ## Results
 
@@ -123,11 +143,36 @@ each U-Net test, the labels and the target were committed. No model was tuned on
 About 670 m of the 790 m of false alarms is one real farm road that OSM does not have. The centre-line
 model is not scored here as a test, because the errors in this area led to that model.
 
+### Ranked suggestions
+
+The map is again the 2022 one, and a suggestion is correct if OSM has a street there today.
+
+| Area | Suggestions | Correct, random order | First 10 | First 20 | First 50 |
+|---|---|---|---|---|---|
+| Development area | 20 | 0.60 | 0.90 | 0.60 (whole list) | |
+| North-east Pflugerville | 62 | 0.76 | 1.00 | **1.00** | 0.90 |
+| West San Antonio | 128 | 1.00 | 1.00 | **1.00** | 1.00 |
+
+- **Is the percentage honest?** In north-east Pflugerville, 45 suggestions had a confidence above 90%,
+  and 98% of them were correct. 14 were below 50%, and 14% of them were correct. In San Antonio, all
+  8 suggestions below 90% were correct too, so there the percentage was too low.
+- **These scores are not a new test.** The model had already been scored on both areas, and I looked at
+  wrong suggestions in Pflugerville before I added the road width.
+- **San Antonio says nothing about the ranking**, because the list had no wrong suggestion.
+- **With the OSM map of today** there are 9 suggestions in the development area, 15 in Pflugerville and
+  none in San Antonio. The ones I looked at are paths, farm roads, building-site tracks and short street ends. By now OSM has the new streets, so the
+  tool is useful soon after a new photo and not two years later.
+- **The other direction:** of the new streets that the tool calls "not in the photo", the hand labels
+  agree for 27 of 31 pieces in Pflugerville and 48 of 50 in San Antonio.
+
 Pictures: [baseline](docs/baseline.jpg), [first U-Net](docs/unet.jpg). All numbers are in
 [docs/results](docs/results).
 
 ## Limitations
 
+- The confidence says how much a line looks like a street. It does not know how complete the map is.
+  In a well-mapped area even a suggestion with a high confidence is often a path or a farm road.
+- Lines that touch the border of the study area are left out of the suggestions.
 - The date of an OSM edit is not the date a street was built.
 - The photos are from August to November 2024. Later construction cannot be seen in them.
 - The two test areas cover 15 km² in total. Both are growing suburbs in Texas, so the scores say
@@ -140,7 +185,7 @@ Pictures: [baseline](docs/baseline.jpg), [first U-Net](docs/unet.jpg). All numbe
 
 ## Next steps
 
-Turn the detected pixels into street lines, rank them for a reviewer, and publish an API and a map.
+Publish an API and an interactive map of the suggestions.
 
 ## Development
 

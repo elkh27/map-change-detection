@@ -6,6 +6,8 @@ name: pflugerville_west
 bbox: [-97.600, 30.445, -97.570, 30.470]
 
 naip_item: tx_m_3009736_nw_14_060_20240821
+# The flight before it. It shows if a missing street is new or was missed for years.
+naip_item_before: tx_m_3009736_nw_14_060_20220611
 
 osm_dates:
   before: "2022-06-11T00:00:00Z"

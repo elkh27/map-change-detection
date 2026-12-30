@@ -7,6 +7,8 @@ bbox: [-97.5575, 30.4445, -97.5295, 30.4685]
 
 # The exact NAIP item is pinned so that every run reads the same pixels.
 naip_item: tx_m_3009736_ne_14_060_20240821
+# The flight before it. It shows if a missing street is new or was missed for years.
+naip_item_before: tx_m_3009736_ne_14_060_20220611
 
 # OSM as it was on these dates. "before" is the date of the previous NAIP flight,
 # "after" is a fixed recent date (not "now") so that results are reproducible.

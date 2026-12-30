@@ -1,0 +1,9 @@
+{
+  "surface": 1.504612825056106,
+  "width": 0.4408315442264503,
+  "intercept": -7.592337763107838,
+  "model": "unet_center.pt",
+  "fitted_on": "pflugerville_west",
+  "lines": 477,
+  "wrong": 11
+}

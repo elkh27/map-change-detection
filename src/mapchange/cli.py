@@ -19,6 +19,9 @@ from .osm import OverpassError, fetch_osm
 from .overlay import draw_overlay
 from .training_data import check_separation, fetch_area
 
+STEPS = (
+    "data", "label", "baseline", "train-data", "train", "tune", "unet", "calibrate", "suggest"
+)  # fmt: skip
 # No training area may be near any of these.
 TEST_AREAS = ("configs/pilot.yaml", "configs/test_san_antonio.yaml")
 
@@ -31,6 +34,9 @@ def run(config: Config) -> dict[str, float]:
     with rasterio.open(image) as src:
         crs = src.crs
         print(f"      {src.width} x {src.height} px, {src.res[0]:.2f} m per pixel, {crs}")
+    if config.naip_item_before:
+        print(f"      older photo {config.naip_item_before}")
+        fetch_imagery(config.naip_item_before, config.bbox, config.older_imagery_path)
 
     print("[2/3] OpenStreetMap streets")
     main_roads, stats = {}, {}
@@ -87,7 +93,7 @@ def make_label_page(config: Config) -> None:
 
 def run_deep(args: argparse.Namespace, config: Config) -> None:
     try:
-        from . import unet  # PyTorch is large, so the other steps must work without it.
+        from . import suggest, unet  # PyTorch is large, so the other steps must work without it.
     except ImportError as exc:
         raise ValueError(
             f"{exc}. Install the deep learning packages: uv sync --extra deep"
@@ -98,6 +104,10 @@ def run_deep(args: argparse.Namespace, config: Config) -> None:
         unet.train_unet(areas, dev, held_out, args.model, epochs=args.epochs)
     elif args.step == "tune":
         unet.tune_unet(args.model, load_config(args.dev))
+    elif args.step == "calibrate":
+        suggest.calibrate(args.model, load_config(args.dev), args.confidence)
+    elif args.step == "suggest":
+        suggest.suggest(args.model, args.confidence, config, args.map)
     else:
         unet.score_unet(args.model, config)
 
@@ -107,19 +117,31 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "step",
         nargs="?",
-        choices=("data", "label", "baseline", "train-data", "train", "tune", "unet"),
+        choices=STEPS,
         default="data",
         help="data: download and draw (default); label: make the labelling page; "
         "baseline: train on --dev and score on --config; "
         "train-data: download the areas in --train; train: train the U-Net; "
         "tune: choose the U-Net threshold again on --dev; "
-        "unet: score the trained U-Net on --config",
+        "unet: score the trained U-Net on --config; "
+        "calibrate: learn the confidence of suggestions on --dev; "
+        "suggest: write the ranked suggestions and the review page for --config",
     )
     parser.add_argument("--config", default="configs/pilot.yaml", help="study area")
     parser.add_argument("--dev", default="configs/dev.yaml", help="area for tuning")
     parser.add_argument("--train", default="configs/train.yaml", help="training areas for U-Net")
     parser.add_argument(
         "--model", default="models/unet_center.pt", type=Path, help="U-Net weights file"
+    )
+    parser.add_argument(
+        "--confidence", default="configs/confidence.json", type=Path, help="learned confidence"
+    )
+    parser.add_argument(
+        "--map",
+        default="after",
+        choices=("before", "imagery", "after"),
+        help="which OSM date to compare with: 'after' gives suggestions for the map of today, "
+        "'before' is a test, because OSM of today has the answers",
     )
     parser.add_argument("--epochs", default=40, type=int)
     args = parser.parse_args(argv)

@@ -19,6 +19,7 @@ class Config:
     match_tolerance_m: float
     data_dir: Path
     output_dir: Path
+    naip_item_before: str | None = None  # An older photo of the same place, if there is one.
 
     def __post_init__(self) -> None:
         west, south, east, north = self.bbox
@@ -33,6 +34,11 @@ class Config:
     @property
     def imagery_path(self) -> Path:
         return self.data_dir / self.name / f"{self.naip_item}.tif"
+
+    @property
+    def older_imagery_path(self) -> Path | None:
+        item = self.naip_item_before
+        return self.data_dir / self.name / f"{item}.tif" if item else None
 
     def osm_path(self, label: str) -> Path:
         # The date is part of the file name, so changing the config never reuses stale data.
@@ -75,4 +81,5 @@ def load_config(path: str | Path) -> Config:
         match_tolerance_m=float(raw["match_tolerance_m"]),
         data_dir=Path(raw["data_dir"]),
         output_dir=Path(raw["output_dir"]),
+        naip_item_before=raw.get("naip_item_before"),
     )

@@ -1,0 +1,48 @@
+{
+  "area": "pflugerville_ne",
+  "map": "2022-06-11",
+  "kinds": {
+    "missing_in_map": {
+      "count": 62,
+      "km": 8.623110959090031
+    }
+  },
+  "backtest": {
+    "suggestions": 62,
+    "correct": 47,
+    "precision_random_order": 0.7580645161290323,
+    "precision_at_10": 1.0,
+    "precision_at_20": 1.0,
+    "precision_at_50": 0.9,
+    "precision_at_100": null,
+    "confidence_bins": [
+      {
+        "from": 0,
+        "to": 0.5,
+        "suggestions": 14,
+        "mean_confidence": 0.10904691501605646,
+        "share_correct": 0.14285714285714285
+      },
+      {
+        "from": 0.5,
+        "to": 0.9,
+        "suggestions": 3,
+        "mean_confidence": 0.7701382176555048,
+        "share_correct": 0.3333333333333333
+      },
+      {
+        "from": 0.9,
+        "to": 1,
+        "suggestions": 45,
+        "mean_confidence": 0.9873810218375151,
+        "share_correct": 0.9777777777777777
+      }
+    ]
+  },
+  "not_in_photo_check": {
+    "pieces": 31,
+    "paved": 4,
+    "under_construction": 5,
+    "not_visible": 22
+  }
+}

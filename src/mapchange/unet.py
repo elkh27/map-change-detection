@@ -11,13 +11,17 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import rasterio
 import segmentation_models_pytorch as smp
 import torch
+from rasterio.enums import Resampling
 from torch.utils.data import DataLoader, Dataset
 
 from .baseline import IGNORE, ROAD, centerlines
 from .config import Config
 from .experiment import choose_threshold, load_scene, report_test, score_line, score_streets
+from .features import read_image
+from .proposals import Scores
 from .training_data import (
     CENTER_MAX,
     Sample,
@@ -28,6 +32,7 @@ from .training_data import (
 )
 
 ENCODER = "resnet34"
+PHOTO_RES_M = 0.6
 CROP_PX = 512  # 307 m: enough context to see that a field edge is not a street.
 # ImageNet statistics for red, green, blue. Near infrared has none, so it uses the average.
 MEAN = np.array([0.485, 0.456, 0.406, 0.449], "float32") * 255
@@ -242,6 +247,21 @@ def load_model(checkpoint: Path) -> tuple[torch.nn.Module, dict, torch.device]:
     model = build_model(pretrained=False, outputs=saved["details"].get("outputs", 1))
     model.load_state_dict(saved["weights"])
     return model.to(device), saved["details"], device
+
+
+def score_photo(model, device, path: Path) -> Scores:
+    """Run the two-output model on one photo and keep both outputs on the 1.2 m grid."""
+    work, transform, _ = read_image(path)
+    with rasterio.open(path) as src:
+        # Some flights have finer pixels, and the model only knows streets at 0.6 m.
+        scale = src.res[0] / PHOTO_RES_M
+        size = (src.count, round(src.height * scale), round(src.width * scale))
+        image = np.moveaxis(src.read(out_shape=size, resampling=Resampling.average), 0, -1)
+    probability = predict_photo(model, image, device)
+    if probability.shape[-1] != 2:
+        raise ValueError("suggestions need the model with a centre-line output (unet_center.pt)")
+    surface, center = (to_work_grid(probability[..., i], work.shape[:2]) for i in (0, 1))
+    return Scores(center, surface, transform)
 
 
 def tune_unet(checkpoint: Path, dev: Config) -> dict:

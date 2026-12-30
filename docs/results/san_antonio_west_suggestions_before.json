@@ -1,0 +1,52 @@
+{
+  "area": "san_antonio_west",
+  "map": "2022-06-07",
+  "kinds": {
+    "missing_in_map": {
+      "count": 128,
+      "km": 18.02019057632181
+    },
+    "not_in_photo": {
+      "count": 1,
+      "km": 0.07382982652488974
+    }
+  },
+  "backtest": {
+    "suggestions": 128,
+    "correct": 128,
+    "precision_random_order": 1.0,
+    "precision_at_10": 1.0,
+    "precision_at_20": 1.0,
+    "precision_at_50": 1.0,
+    "precision_at_100": 1.0,
+    "confidence_bins": [
+      {
+        "from": 0,
+        "to": 0.5,
+        "suggestions": 4,
+        "mean_confidence": 0.18771312862540837,
+        "share_correct": 1.0
+      },
+      {
+        "from": 0.5,
+        "to": 0.9,
+        "suggestions": 4,
+        "mean_confidence": 0.7637513500444147,
+        "share_correct": 1.0
+      },
+      {
+        "from": 0.9,
+        "to": 1,
+        "suggestions": 120,
+        "mean_confidence": 0.9892943756195365,
+        "share_correct": 1.0
+      }
+    ]
+  },
+  "not_in_photo_check": {
+    "pieces": 50,
+    "paved": 2,
+    "under_construction": 36,
+    "not_visible": 12
+  }
+}

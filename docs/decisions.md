@@ -20,3 +20,8 @@ Short reasons for choices that a reviewer may ask about.
 | Add a thin centre-line output | The road surface joins the two sides of a divided road; see `literature.md` | One more output to train |
 | New test area for the new model | The pilot errors led to this model, so the pilot is no longer an unseen test | More hand labels |
 | Three visibility labels for new streets | A street that the photo cannot show is not a model error | Manual work, about 100 pieces |
+| Low threshold for suggestions (0.15, not 0.35) | A doubtful line goes to the end of the list, but a line that is never suggested cannot be accepted | A longer list |
+| Confidence from two inputs, not a large model | The development area has only 11 wrong lines to learn from, and a reviewer can understand "narrow road, weak surface" | Some accuracy |
+| Learn the confidence from all lines, as if the map were empty | Only about 20 lines are really missing from the map there | The percentage is too high where the map is already complete |
+| Tell new from old with the photo of 2022, not with OSM dates | The date of an edit is not the date of building | One more photo per area |
+| Review page as one offline HTML file | A reviewer needs no server and no account | One reviewer at a time |

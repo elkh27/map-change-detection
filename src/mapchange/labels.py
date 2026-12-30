@@ -12,6 +12,7 @@ import cv2
 import geopandas as gpd
 import numpy as np
 import rasterio
+from affine import Affine
 from rasterio.windows import Window
 from shapely.ops import substring
 
@@ -52,19 +53,24 @@ def load_labels(path: Path, pieces: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     return pieces.assign(label=pieces["piece_id"].map(labels))
 
 
-def _chip(src: rasterio.DatasetReader, line) -> tuple[str, list[list[float]]]:
-    """Return a JPEG data URL around the street and the line in chip pixels."""
-    middle = line.interpolate(0.5, normalized=True)
-    size = round(CHIP_M / src.res[0])
-    row, col = src.index(middle.x, middle.y)
+def chip(
+    src: rasterio.DatasetReader, center: tuple[float, float], size_m: float = CHIP_M
+) -> tuple[str, Affine]:
+    """Return a square JPEG data URL and the transform from map coordinates to its pixels."""
+    size = round(size_m / src.res[0])
+    row, col = src.index(*center)
     window = Window(col - size // 2, row - size // 2, size, size)
     pixels = src.read([3, 2, 1], window=window, boundless=True, fill_value=0)
-    chip = cv2.resize(np.moveaxis(pixels, 0, -1), (CHIP_PX, CHIP_PX), interpolation=cv2.INTER_CUBIC)
-    data = base64.b64encode(cv2.imencode(".jpg", chip, [cv2.IMWRITE_JPEG_QUALITY, 85])[1]).decode()
-    to_pixel = ~src.window_transform(window)
-    scale = CHIP_PX / size
-    points = [[round(v * scale, 1) for v in to_pixel * xy] for xy in line.coords]
-    return f"data:image/jpeg;base64,{data}", points
+    photo = cv2.resize(
+        np.moveaxis(pixels, 0, -1), (CHIP_PX, CHIP_PX), interpolation=cv2.INTER_CUBIC
+    )
+    data = base64.b64encode(cv2.imencode(".jpg", photo, [cv2.IMWRITE_JPEG_QUALITY, 85])[1]).decode()
+    to_pixel = Affine.scale(CHIP_PX / size) * ~src.window_transform(window)
+    return f"data:image/jpeg;base64,{data}", to_pixel
+
+
+def to_points(line, to_pixel: Affine) -> list[list[float]]:
+    return [[round(v, 1) for v in to_pixel * xy] for xy in line.coords]
 
 
 def write_label_page(image_path: Path, pieces: gpd.GeoDataFrame, csv_name: str, dest: Path) -> Path:
@@ -72,8 +78,9 @@ def write_label_page(image_path: Path, pieces: gpd.GeoDataFrame, csv_name: str, 
     items = []
     with rasterio.open(image_path) as src:
         for piece_id, line in zip(pieces["piece_id"], pieces.geometry, strict=True):
-            image, points = _chip(src, line)
-            items.append({"id": piece_id, "image": image, "line": points})
+            middle = line.interpolate(0.5, normalized=True)
+            image, to_pixel = chip(src, (middle.x, middle.y))
+            items.append({"id": piece_id, "image": image, "line": to_points(line, to_pixel)})
     page = (Path(__file__).parent / "label_page.html").read_text(encoding="utf-8")
     page = page.replace("__CSV_NAME__", html.escape(csv_name))
     page = page.replace("__SIZE__", str(CHIP_PX)).replace("__ITEMS__", json.dumps(items))

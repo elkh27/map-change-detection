@@ -39,6 +39,8 @@ def test_summary_ignores_the_top_k_of_a_review_with_gaps(tmp_path):
     }  # fmt: skip
     path.write_text(head + "1,new_street,0.9,50,accept\n3,new_street,0.8,50,accept\n")
     assert "accepted_in_top_2" not in review_summary(path, top=(2,))["missing_in_map"]
+    path.write_text(head.strip() + ",age_wrong\n1,new_street,0.9,50,accept,yes\n")
+    assert review_summary(path)["missing_in_map"]["age_wrong"] == 1
     path.write_text(head + "1,new_street,0.9,50,yes\n")
     with pytest.raises(ValueError, match="yes"):
         review_summary(path)

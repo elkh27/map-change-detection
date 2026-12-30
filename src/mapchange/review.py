@@ -73,6 +73,8 @@ def review_summary(path: Path, top: tuple[int, ...] = (20, 50)) -> dict:
         group = [row for row in rows if (row["kind"] == NOT_SEEN) == unseen]
         accepted = np.array([row["decision"] == "accept" for row in group], bool)
         result[name] = {"reviewed": len(group), "accepted": int(accepted.sum())}
+        if any("age_wrong" in row for row in group):
+            result[name]["age_wrong"] = sum(row["age_wrong"] == "yes" for row in group)
         for k in top:
             # Only a review without gaps says something about the first k.
             if [int(row["rank"]) for row in group[:k]] == list(range(1, k + 1)):

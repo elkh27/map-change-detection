@@ -10,6 +10,7 @@
   header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 20px; }
   h1 { font-size: 16px; margin: 0; font-weight: 600; }
   #question { font-size: 20px; font-weight: 600; margin: 10px 0 2px; }
+  #age { font-size: 15px; }
   #facts, footer, figcaption { color: #aeb6bf; font-size: 14px; }
   #photos { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 10px;
             margin: 10px auto; }
@@ -26,43 +27,55 @@
   button.chosen { background: #e9ecef; border-color: #e9ecef; color: #16191d; }
   button:disabled { opacity: .45; cursor: default; }
   button:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+  .four { grid-template-columns: repeat(4, 1fr); }
+  input { width: 4em; padding: 3px 6px; border: 1px solid #4b535c; border-radius: 5px;
+          background: #262b31; color: inherit; font: inherit; }
   .pink { color: #ff6cb5; } .blue { color: #19d3f3; }
 </style>
 </head>
 <body>
 <main>
-  <header><h1>__TITLE__</h1><span id="done" role="status"></span></header>
+  <header><h1>__TITLE__</h1><span><label>Go to
+    <input id="go" type="number" min="1"></label> <span id="done" role="status"></span></span></header>
   <div id="question"></div>
   <div id="facts"></div>
+  <div id="age"></div>
   <div id="photos"></div>
   <div class="row">
     <button data-decision="accept">1 Accept</button>
     <button data-decision="reject">2 Reject</button>
     <button data-decision="unsure">3 Unsure</button>
   </div>
-  <div class="row">
+  <div class="row four">
     <button id="back">← Back</button>
     <button id="toggle">Space: hide lines</button>
+    <button id="wrong-age">4 The age is wrong</button>
     <button id="save">Download decisions</button>
   </div>
   <footer><p><span class="pink">Pink dashes</span>: the suggestion. <span class="blue">Blue</span>:
-  streets that the map already has. Reject footpaths, driveways, car parks and farm tracks.
+  streets that the map already has. Accept a paved street for cars. Reject footpaths, driveways, car
+  parks, farm tracks and tracks on a building site. The older photo only shows the age. If the model
+  is wrong about the age, press 4 first and then accept or reject.
   The percentage says how much the line looks like a street. It cannot know if the map needs it.</p></footer>
 </main>
 <script>
 const data = __DATA__;
 const items = data.items, size = __SIZE__, csvName = "__CSV_NAME__";
 const storeKey = "mapchange:" + csvName;
-const questions = {
-  new_street: "Was a new street built here?",
-  old_unmapped: "Is this an older street that the map has missed?",
-  missing_in_map: "Is this a street that the map is missing?",
-  not_in_photo: "Is this mapped street absent from the photo?",
+const newest = data.dates[data.dates.length - 1], oldest = data.dates[0];
+// Accept or reject is about the newest photo only. The age is a separate question.
+const question = item => item.kind === "not_in_photo"
+  ? `Is there no street under the pink line in the photo of ${newest}?`
+  : `Is there a real street under the pink line in the photo of ${newest}?`;
+const ages = {
+  new_street: `The model says: new, not there yet in the photo of ${oldest}.`,
+  old_unmapped: `The model says: old, already there in the photo of ${oldest}.`,
 };
 // Decisions are tied to the place and not to the rank, so a new list cannot reuse an old answer.
 const key = item => item.kind + JSON.stringify(item.photos[0].line) + item.length_m;
-let decisions = {};
-try { decisions = JSON.parse(localStorage.getItem(storeKey)) || {}; } catch (e) {}
+const load = name => { try { return JSON.parse(localStorage.getItem(name)) || {}; } catch (e) { return {}; } };
+const store = (name, value) => { try { localStorage.setItem(name, JSON.stringify(value)); } catch (e) {} };
+const decisions = load(storeKey), wrongAge = load(storeKey + ":age");
 const $ = id => document.getElementById(id);
 const firstOpen = items.findIndex(item => !decisions[key(item)]);
 let index = firstOpen < 0 ? 0 : firstOpen;
@@ -80,7 +93,11 @@ function show() {
   const accepted = items.filter(i => decisions[key(i)] === "accept").length;
   const cluster = items.filter(i => i.group === item.group && (i.kind === "not_in_photo") === (item.kind === "not_in_photo")).length;
   const looks = item.kind === "not_in_photo" ? "no street in the photo" : "looks like a street";
-  $("question").textContent = `${index + 1} of ${items.length}. ${questions[item.kind]}`;
+  $("question").textContent = `${index + 1} of ${items.length}. ${question(item)}`;
+  $("age").textContent = ages[item.kind] || "";
+  $("wrong-age").disabled = !ages[item.kind];
+  $("wrong-age").classList.toggle("chosen", !!wrongAge[key(item)]);
+  $("go").value = index + 1;
   $("facts").textContent = `${looks}: ${Math.min(99, Math.round(item.confidence * 100))}%, ` +
     `${Math.round(item.length_m)} m long` + (cluster > 1 ? `, one of ${cluster} in this place` : "");
   $("photos").innerHTML = item.photos.map((p, i) => draw(p, data.dates[i])).join("");
@@ -93,8 +110,15 @@ function show() {
 }
 function decide(value) {
   decisions[key(items[index])] = value;
-  try { localStorage.setItem(storeKey, JSON.stringify(decisions)); } catch (e) {}
+  store(storeKey, decisions);
   if (index < items.length - 1) index += 1;
+  show();
+}
+function flagAge() {
+  const item = items[index];
+  if (!ages[item.kind]) return;
+  wrongAge[key(item)] = !wrongAge[key(item)];
+  store(storeKey + ":age", wrongAge);
   show();
 }
 function back() { if (index > 0) { index -= 1; show(); } }
@@ -104,24 +128,32 @@ function toggle() {
 }
 function save() {
   const rows = items.filter(i => decisions[key(i)])
-    .map(i => [i.rank, i.kind, i.confidence.toFixed(3), i.length_m.toFixed(1), decisions[key(i)]].join(","));
+    .map(i => [i.rank, i.kind, i.confidence.toFixed(3), i.length_m.toFixed(1), decisions[key(i)],
+      wrongAge[key(i)] ? "yes" : "no"].join(","));
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob(["rank,kind,confidence,length_m,decision\n" + rows.join("\n") + "\n"], { type: "text/csv" }));
+  link.href = URL.createObjectURL(new Blob(["rank,kind,confidence,length_m,decision,age_wrong\n" + rows.join("\n") + "\n"], { type: "text/csv" }));
   link.download = csvName;
   link.click();
 }
 document.querySelectorAll("[data-decision]").forEach(b => b.onclick = () => { decide(b.dataset.decision); b.blur(); });
+$("wrong-age").onclick = () => { flagAge(); $("wrong-age").blur(); };
+$("go").max = items.length;
+$("go").onchange = () => {
+  index = Math.min(items.length, Math.max(1, Math.round($("go").value) || 1)) - 1;
+  $("go").blur(); show();
+};
 $("back").onclick = back; $("toggle").onclick = () => { toggle(); $("toggle").blur(); }; $("save").onclick = save;
 document.addEventListener("keydown", e => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === "INPUT") return;
   const value = { 1: "accept", 2: "reject", 3: "unsure" }[e.key];
   if (value && !e.repeat) decide(value);
+  else if (e.key === "4" && !e.repeat) flagAge();
   else if (e.key === "ArrowLeft") back();
   else if (e.key === "ArrowRight" && index < items.length - 1) { index += 1; show(); }
   else if (e.key === " " && e.target.tagName !== "BUTTON") { e.preventDefault(); toggle(); }
 });
 if (items.length) show();
-else { $("question").textContent = "No suggestions for this area."; document.querySelectorAll("button").forEach(b => b.disabled = true); }
+else { $("question").textContent = "No suggestions for this area."; document.querySelectorAll("button, input").forEach(b => b.disabled = true); }
 </script>
 </body>
 </html>

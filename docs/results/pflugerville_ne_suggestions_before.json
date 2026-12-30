@@ -2,10 +2,18 @@
   "area": "pflugerville_ne",
   "map": "2022-06-11",
   "kinds": {
-    "missing_in_map": {
-      "count": 62,
-      "km": 8.623110959090031
+    "new_street": {
+      "count": 36,
+      "km": 4.753123538508956
+    },
+    "old_unmapped": {
+      "count": 26,
+      "km": 3.869987420581187
     }
+  },
+  "age_check": {
+    "old_streets": 162,
+    "share_called_old": 1.0
   },
   "backtest": {
     "suggestions": 62,
@@ -20,21 +28,21 @@
         "from": 0,
         "to": 0.5,
         "suggestions": 14,
-        "mean_confidence": 0.10904691501605646,
+        "mean_confidence": 0.10904697498482765,
         "share_correct": 0.14285714285714285
       },
       {
         "from": 0.5,
         "to": 0.9,
         "suggestions": 3,
-        "mean_confidence": 0.7701382176555048,
+        "mean_confidence": 0.7701381939481285,
         "share_correct": 0.3333333333333333
       },
       {
         "from": 0.9,
         "to": 1,
         "suggestions": 45,
-        "mean_confidence": 0.9873810218375151,
+        "mean_confidence": 0.9873810236069189,
         "share_correct": 0.9777777777777777
       }
     ]
@@ -44,5 +52,18 @@
     "paved": 4,
     "under_construction": 5,
     "not_visible": 22
+  },
+  "review": {
+    "missing_in_map": {
+      "reviewed": 62,
+      "accepted": 47,
+      "age_wrong": 0,
+      "accepted_in_top_20": 1.0,
+      "accepted_in_top_50": 0.9
+    },
+    "not_in_photo": {
+      "reviewed": 0,
+      "accepted": 0
+    }
   }
 }

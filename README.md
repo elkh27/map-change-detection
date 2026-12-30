@@ -145,6 +145,10 @@ model is not scored here as a test, because the errors in this area led to that 
 
 ### Ranked suggestions
 
+![Review page with the 2022 and 2024 photos side by side](docs/review.jpg)
+
+*The review page. The street under the pink line is in the 2024 photo and not in the 2022 photo.*
+
 The map is again the 2022 one, and a suggestion is correct if OSM has a street there today.
 
 | Area | Suggestions | Correct, random order | First 10 | First 20 | First 50 |
@@ -153,11 +157,18 @@ The map is again the 2022 one, and a suggestion is correct if OSM has a street t
 | North-east Pflugerville | 62 | 0.76 | 1.00 | **1.00** | 0.90 |
 | West San Antonio | 128 | 1.00 | 1.00 | **1.00** | 1.00 |
 
+- **New or missed for years?** In north-east Pflugerville, 36 suggestions are new since 2022 and 26 are
+  older streets that the map had missed. As a check, the model looked for the 162 street sections of
+  the 2022 map in the 2022 photo, and it saw all of them. This tests only one side: it does not
+  measure how often a really new street is called old.
 - **Is the percentage honest?** In north-east Pflugerville, 45 suggestions had a confidence above 90%,
   and 98% of them were correct. 14 were below 50%, and 14% of them were correct. In San Antonio, all
   8 suggestions below 90% were correct too, so there the percentage was too low.
 - **These scores are not a new test.** The model had already been scored on both areas, and I looked at
   wrong suggestions in Pflugerville before I added the road width.
+- **Human review:** the decisions for the Pflugerville list are in
+  [labels](labels/pflugerville_ne_review_before.csv). They were made after the OSM comparison was
+  known, and some were corrected in a second pass, so they are not an independent score.
 - **San Antonio says nothing about the ranking**, because the list had no wrong suggestion.
 - **With the OSM map of today** there are 9 suggestions in the development area, 15 in Pflugerville and
   none in San Antonio. The ones I looked at are paths, farm roads, building-site tracks and short street ends. By now OSM has the new streets, so the

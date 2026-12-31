@@ -3,3 +3,7 @@
 data
 outputs
 **/__pycache__
+models
+.git*
+.pytest_cache
+.ruff_cache

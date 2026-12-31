@@ -1,0 +1,191 @@
+{
+ "writable": false,
+ "lists": [
+  {
+   "id": "pflugerville_ne_after",
+   "title": "Pflugerville north-east, Texas",
+   "map": "after",
+   "map_date": "2026-12-01",
+   "today": "2026-12-01",
+   "bounds": [
+    [
+     30.4445,
+     -97.5575
+    ],
+    [
+     30.4685,
+     -97.5295
+    ]
+   ],
+   "photos": [
+    {
+     "date": "2022-06-11",
+     "tiles": "https://planetarycomputer.microsoft.com/api/data/v1/collections/naip/items/tx_m_3009736_ne_14_060_20220611/tiles/WebMercatorQuad/{z}/{x}/{y}@2x.jpg?assets=image&asset_bidx=image%7C1,2,3"
+    },
+    {
+     "date": "2024-08-21",
+     "tiles": "https://planetarycomputer.microsoft.com/api/data/v1/collections/naip/items/tx_m_3009736_ne_14_060_20240821/tiles/WebMercatorQuad/{z}/{x}/{y}@2x.jpg?assets=image&asset_bidx=image%7C1,2,3"
+    }
+   ],
+   "credit": "Photos: USDA NAIP. Streets: © OpenStreetMap contributors, ODbL.",
+   "suggestions": 46,
+   "decided": 0,
+   "accepted": 0
+  },
+  {
+   "id": "pflugerville_ne_before",
+   "title": "Pflugerville north-east, Texas",
+   "map": "before",
+   "map_date": "2022-06-11",
+   "today": "2026-12-01",
+   "bounds": [
+    [
+     30.4445,
+     -97.5575
+    ],
+    [
+     30.4685,
+     -97.5295
+    ]
+   ],
+   "photos": [
+    {
+     "date": "2022-06-11",
+     "tiles": "https://planetarycomputer.microsoft.com/api/data/v1/collections/naip/items/tx_m_3009736_ne_14_060_20220611/tiles/WebMercatorQuad/{z}/{x}/{y}@2x.jpg?assets=image&asset_bidx=image%7C1,2,3"
+    },
+    {
+     "date": "2024-08-21",
+     "tiles": "https://planetarycomputer.microsoft.com/api/data/v1/collections/naip/items/tx_m_3009736_ne_14_060_20240821/tiles/WebMercatorQuad/{z}/{x}/{y}@2x.jpg?assets=image&asset_bidx=image%7C1,2,3"
+    }
+   ],
+   "credit": "Photos: USDA NAIP. Streets: © OpenStreetMap contributors, ODbL.",
+   "suggestions": 62,
+   "decided": 62,
+   "accepted": 47
+  },
+  {
+   "id": "pflugerville_west_after",
+   "title": "Pflugerville west, Texas",
+   "map": "after",
+   "map_date": "2026-12-01",
+   "today": "2026-12-01",
+   "bounds": [
+    [
+     30.445,
+     -97.6
+    ],
+    [
+     30.47,
+     -97.57
+    ]
+   ],
+   "photos": [
+    {
+     "date": "2022-06-11",
+     "tiles": "https://planetarycomputer.microsoft.com/api/data/v1/collections/naip/items/tx_m_3009736_nw_14_060_20220611/tiles/WebMercatorQuad/{z}/{x}/{y}@2x.jpg?assets=image&asset_bidx=image%7C1,2,3"
+    },
+    {
+     "date": "2024-08-21",
+     "tiles": "https://planetarycomputer.microsoft.com/api/data/v1/collections/naip/items/tx_m_3009736_nw_14_060_20240821/tiles/WebMercatorQuad/{z}/{x}/{y}@2x.jpg?assets=image&asset_bidx=image%7C1,2,3"
+    }
+   ],
+   "credit": "Photos: USDA NAIP. Streets: © OpenStreetMap contributors, ODbL.",
+   "suggestions": 36,
+   "decided": 0,
+   "accepted": 0
+  },
+  {
+   "id": "pflugerville_west_before",
+   "title": "Pflugerville west, Texas",
+   "map": "before",
+   "map_date": "2022-06-11",
+   "today": "2026-12-01",
+   "bounds": [
+    [
+     30.445,
+     -97.6
+    ],
+    [
+     30.47,
+     -97.57
+    ]
+   ],
+   "photos": [
+    {
+     "date": "2022-06-11",
+     "tiles": "https://planetarycomputer.microsoft.com/api/data/v1/collections/naip/items/tx_m_3009736_nw_14_060_20220611/tiles/WebMercatorQuad/{z}/{x}/{y}@2x.jpg?assets=image&asset_bidx=image%7C1,2,3"
+    },
+    {
+     "date": "2024-08-21",
+     "tiles": "https://planetarycomputer.microsoft.com/api/data/v1/collections/naip/items/tx_m_3009736_nw_14_060_20240821/tiles/WebMercatorQuad/{z}/{x}/{y}@2x.jpg?assets=image&asset_bidx=image%7C1,2,3"
+    }
+   ],
+   "credit": "Photos: USDA NAIP. Streets: © OpenStreetMap contributors, ODbL.",
+   "suggestions": 23,
+   "decided": 0,
+   "accepted": 0
+  },
+  {
+   "id": "san_antonio_west_after",
+   "title": "San Antonio west, Texas",
+   "map": "after",
+   "map_date": "2026-12-01",
+   "today": "2026-12-01",
+   "bounds": [
+    [
+     29.467,
+     -98.789
+    ],
+    [
+     29.493,
+     -98.76
+    ]
+   ],
+   "photos": [
+    {
+     "date": "2022-06-07",
+     "tiles": "https://planetarycomputer.microsoft.com/api/data/v1/collections/naip/items/tx_m_2909834_ne_14_060_20220607/tiles/WebMercatorQuad/{z}/{x}/{y}@2x.jpg?assets=image&asset_bidx=image%7C1,2,3"
+    },
+    {
+     "date": "2024-10-08",
+     "tiles": "https://planetarycomputer.microsoft.com/api/data/v1/collections/naip/items/tx_m_2909834_ne_14_060_20241008/tiles/WebMercatorQuad/{z}/{x}/{y}@2x.jpg?assets=image&asset_bidx=image%7C1,2,3"
+    }
+   ],
+   "credit": "Photos: USDA NAIP. Streets: © OpenStreetMap contributors, ODbL.",
+   "suggestions": 51,
+   "decided": 0,
+   "accepted": 0
+  },
+  {
+   "id": "san_antonio_west_before",
+   "title": "San Antonio west, Texas",
+   "map": "before",
+   "map_date": "2022-06-07",
+   "today": "2026-12-01",
+   "bounds": [
+    [
+     29.467,
+     -98.789
+    ],
+    [
+     29.493,
+     -98.76
+    ]
+   ],
+   "photos": [
+    {
+     "date": "2022-06-07",
+     "tiles": "https://planetarycomputer.microsoft.com/api/data/v1/collections/naip/items/tx_m_2909834_ne_14_060_20220607/tiles/WebMercatorQuad/{z}/{x}/{y}@2x.jpg?assets=image&asset_bidx=image%7C1,2,3"
+    },
+    {
+     "date": "2024-10-08",
+     "tiles": "https://planetarycomputer.microsoft.com/api/data/v1/collections/naip/items/tx_m_2909834_ne_14_060_20241008/tiles/WebMercatorQuad/{z}/{x}/{y}@2x.jpg?assets=image&asset_bidx=image%7C1,2,3"
+    }
+   ],
+   "credit": "Photos: USDA NAIP. Streets: © OpenStreetMap contributors, ODbL.",
+   "suggestions": 129,
+   "decided": 0,
+   "accepted": 0
+  }
+ ]
+}

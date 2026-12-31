@@ -2,6 +2,7 @@
 # The pilot area has been used for its one final test, and its errors led to the centre-line
 # model. So that model needs an area that nobody has looked at yet. Never train or tune on it.
 name: san_antonio_west
+title: San Antonio west, Texas
 
 # west, south, east, north in EPSG:4326
 bbox: [-98.789, 29.467, -98.760, 29.493]

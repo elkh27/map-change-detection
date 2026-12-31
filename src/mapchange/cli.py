@@ -18,10 +18,13 @@ from .labels import split_streets, write_label_page
 from .osm import OverpassError, fetch_osm
 from .overlay import draw_overlay
 from .training_data import check_separation, fetch_area
+from .weights import download_weights
 
 STEPS = (
-    "data", "label", "baseline", "train-data", "train", "tune", "unet", "calibrate", "suggest"
+    "data", "label", "baseline", "train-data", "train", "tune", "unet", "calibrate", "suggest",
+    "model", "publish",
 )  # fmt: skip
+PUBLISHED_AREAS = ("configs/pilot.yaml", "configs/dev.yaml", "configs/test_san_antonio.yaml")
 # No training area may be near any of these.
 TEST_AREAS = ("configs/pilot.yaml", "configs/test_san_antonio.yaml")
 
@@ -93,7 +96,11 @@ def make_label_page(config: Config) -> None:
 
 def run_deep(args: argparse.Namespace, config: Config) -> None:
     try:
-        from . import suggest, unet  # PyTorch is large, so the other steps must work without it.
+        from . import (
+            publish,
+            suggest,
+            unet,
+        )  # PyTorch is large, so the other steps must work without it.
     except ImportError as exc:
         raise ValueError(
             f"{exc}. Install the deep learning packages: uv sync --extra deep"
@@ -108,6 +115,9 @@ def run_deep(args: argparse.Namespace, config: Config) -> None:
         suggest.calibrate(args.model, load_config(args.dev), args.confidence)
     elif args.step == "suggest":
         suggest.suggest(args.model, args.confidence, config, args.map)
+    elif args.step == "publish":
+        areas = [load_config(path) for path in PUBLISHED_AREAS]
+        publish.publish(args.model, args.confidence, areas, Path("docs/map"))
     else:
         unet.score_unet(args.model, config)
 
@@ -125,7 +135,9 @@ def main(argv: list[str] | None = None) -> int:
         "tune: choose the U-Net threshold again on --dev; "
         "unet: score the trained U-Net on --config; "
         "calibrate: learn the confidence of suggestions on --dev; "
-        "suggest: write the ranked suggestions and the review page for --config",
+        "suggest: write the ranked suggestions and the review page for --config; "
+        "model: download the trained U-Net; "
+        "publish: write the suggestions of all areas to the map in docs/map",
     )
     parser.add_argument("--config", default="configs/pilot.yaml", help="study area")
     parser.add_argument("--dev", default="configs/dev.yaml", help="area for tuning")
@@ -159,7 +171,11 @@ def main(argv: list[str] | None = None) -> int:
             for area in [*areas, dev]:
                 print(f"{area.name}: photo and OSM", flush=True)
                 fetch_area(area)
+        elif args.step == "model":
+            download_weights(args.model)
         else:
+            if args.step != "train" and not args.model.exists():
+                raise ValueError(f"no {args.model}. Get it first: uv run mapchange model")
             run_deep(args, config)
     except (rasterio.RasterioIOError, pyogrio.errors.DataSourceError) as exc:
         print(f"error: {exc}\nRun the data step for this area first.", file=sys.stderr)

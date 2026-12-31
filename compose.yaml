@@ -1,6 +1,22 @@
 services:
-  mapchange:
+  # docker compose up --build, then open http://localhost:8000
+  map:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    ports:
+      # Only this computer can connect, because the API has no login.
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - decisions:/decisions
+
+  # docker compose run --build --rm pipeline
+  pipeline:
     build: .
+    profiles: [pipeline]
     volumes:
       - ./data:/app/data
       - ./outputs:/app/outputs
+
+volumes:
+  decisions:

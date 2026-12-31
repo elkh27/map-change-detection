@@ -20,6 +20,7 @@ class Config:
     data_dir: Path
     output_dir: Path
     naip_item_before: str | None = None  # An older photo of the same place, if there is one.
+    title: str = ""  # The name of the place for people.
 
     def __post_init__(self) -> None:
         west, south, east, north = self.bbox
@@ -82,4 +83,5 @@ def load_config(path: str | Path) -> Config:
         data_dir=Path(raw["data_dir"]),
         output_dir=Path(raw["output_dir"]),
         naip_item_before=raw.get("naip_item_before"),
+        title=raw.get("title", raw["name"]),
     )

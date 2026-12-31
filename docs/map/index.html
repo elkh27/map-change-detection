@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find streets that the map is missing</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<style>
+  :root { --ink: #e9ecef; --soft: #aeb6bf; --edge: #4b535c; --panel: #16191d; --field: #262b31; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; height: 100dvh; display: grid; background: var(--panel);
+         grid-template-columns: minmax(0, 1fr) 380px; color: var(--ink);
+         font: 15px/1.45 system-ui, sans-serif; }
+  #stage { position: relative; min-height: 0; }
+  #map { position: absolute; inset: 0; background: #0d0f11; }
+  #fade { position: absolute; z-index: 1000; left: 50%; bottom: 26px; transform: translateX(-50%);
+          display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 8px;
+          background: rgb(22 25 29 / .9); white-space: nowrap; }
+  #fade input { width: min(220px, 30vw); }
+  #fade[hidden] { display: none; }
+  aside { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--edge);
+          overflow-y: auto; }
+  aside > * { flex-shrink: 0; }
+  summary { cursor: pointer; margin: 4px 0; } details ol { margin: 4px 0; padding-left: 20px; }
+  details { margin-bottom: 8px; font-size: 14px; }
+  .block { padding: 12px 14px; border-bottom: 1px solid #30363d; }
+  h1 { font-size: 16px; margin: 0 0 8px; }
+  h2 { font-size: 17px; margin: 0 0 4px; line-height: 1.3; }
+  p { margin: 4px 0; } .soft { color: var(--soft); font-size: 14px; }
+  select, button { width: 100%; padding: 8px; border: 1px solid var(--edge); border-radius: 6px;
+                   background: var(--field); color: inherit; font: inherit; }
+  button { cursor: pointer; } button:hover { background: #323941; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.chosen { background: var(--ink); border-color: var(--ink); color: var(--panel); }
+  :focus-visible { outline: 3px solid #ffd23f; outline-offset: 1px; }
+  .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+  #age-wrong { margin-top: 6px; }
+  fieldset { border: 0; margin: 0; padding: 0; }
+  label.check { display: flex; gap: 8px; align-items: center; margin: 3px 0; }
+  .line { width: 22px; height: 4px; border-radius: 2px; flex: none; background: var(--c); }
+  #least { width: 100%; }
+  #items { overflow-y: auto; flex: 1 0 150px; height: 150px; margin: 0; padding: 0; list-style: none; }
+  #items button { display: grid; grid-template-columns: 34px 22px 1fr auto; gap: 8px; border: 0;
+                  align-items: center; border-radius: 0; background: none; text-align: left;
+                  padding: 7px 14px; font-variant-numeric: tabular-nums; }
+  #items button:hover { background: var(--field); }
+  #items button[aria-current="true"] { background: #353d46; }
+  .leaflet-container { font: inherit; }
+  .leaflet-control-attribution { font-size: 11px; }
+  @media (max-width: 760px) {
+    body { grid-template-columns: 1fr; grid-template-rows: 46vh minmax(0, 1fr); }
+    aside { border-left: 0; border-top: 1px solid var(--edge); }
+    #items { overflow: visible; flex: none; height: auto; }
+    #fade { bottom: 44px; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="map"></div>
+  <div id="fade" hidden>
+    <span id="old-date"></span>
+    <input id="fade-input" type="range" min="0" max="100" value="100" aria-label="Fade between the older and the newer photo">
+    <span id="new-date"></span>
+  </div>
+</div>
+<aside>
+  <div class="block">
+    <h1>Find streets that the map is missing</h1>
+    <p>A model found streets in aerial photos and compared them with OpenStreetMap. You decide which
+      ones are real.</p>
+    <details>
+      <summary>How it works</summary>
+      <ol>
+        <li>Pick a line on the map or in the list. The list starts with the most certain one.</li>
+        <li>Move the slider under the map to see the place before and after.</li>
+        <li>Accept a paved street for cars. Reject footpaths, driveways, car parks and farm tracks.</li>
+        <li>Export the accepted streets, so that a map editor can draw them in OpenStreetMap.</li>
+      </ol>
+      <p>This page never changes OpenStreetMap itself.</p>
+    </details>
+    <select id="lists" aria-label="Area and map date"></select>
+    <p class="soft" id="about"></p>
+  </div>
+  <div class="block" id="card">
+    <h2 id="question">Loading…</h2>
+    <p class="soft" id="facts"></p>
+    <p id="age"></p>
+    <p id="answer"></p>
+    <div class="row">
+      <button data-decision="accept" title="Key 1">1 Accept</button>
+      <button data-decision="reject" title="Key 2">2 Reject</button>
+      <button data-decision="unsure" title="Key 3">3 Unsure</button>
+    </div>
+    <button id="age-wrong" title="Key 4">4 The age is wrong</button>
+  </div>
+  <fieldset class="block">
+    <div id="kinds"></div>
+    <label>Looks like a street: at least <b id="least-text">0%</b>
+      <input id="least" type="range" min="0" max="95" step="5" value="0"></label>
+    <label class="check"><input type="checkbox" id="open-only"> Only without a decision</label>
+  </fieldset>
+  <ol id="items" aria-label="Suggestions, most certain first"></ol>
+  <div class="block soft">
+    <button id="export"></button>
+    <p id="export-note"></p>
+    <p><span id="done" role="status"></span> <span id="where"></span></p>
+  </div>
+</aside>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const KINDS = {
+  new_street: { name: "New street, not in the map", color: "#ff4fa7" },
+  old_unmapped: { name: "Older street, not in the map", color: "#ffd23f" },
+  missing_in_map: { name: "Street, not in the map", color: "#ff9d3c" },
+  not_in_photo: { name: "In the map, not in the photo", color: "#19d3f3" },
+};
+const MARKS = { accept: "✓ accepted", reject: "✕ rejected", unsure: "? unsure" };
+const map = L.map("map", { zoomControl: true, keyboard: false, maxZoom: 20 });
+let writable = false, lists = [], content = null, shown = [], current = null;
+let lines = new Map(), overlays = [], newest = null, hidden = false;
+const off = new Set();
+
+// Without a server the decisions stay in this browser. Some browsers block the storage.
+const memory = {};
+const storeKey = () => "mapchange-map:" + content.list.id;
+function localDecisions() {
+  try { return JSON.parse(localStorage.getItem(storeKey())) || {}; } catch (e) { return memory[storeKey()] || {}; }
+}
+async function save(feature) {
+  const { decision, age_wrong = false } = feature.properties;
+  if (writable) {
+    const answer = await fetch(`data/${content.list.id}/decisions/${feature.id}`, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ decision, age_wrong }),
+    });
+    if (!answer.ok) throw new Error(`the server answered ${answer.status}`);
+  } else {
+    const all = { ...localDecisions(), [feature.id]: { decision, age_wrong } };
+    memory[storeKey()] = all;
+    try { localStorage.setItem(storeKey(), JSON.stringify(all)); } catch (e) {}
+  }
+}
+
+function lineStyle(feature) {
+  const { kind, decision } = feature.properties, selected = feature === current;
+  return { color: KINDS[kind].color, weight: selected ? 7 : 4,
+           opacity: hidden ? 0 : selected ? 1 : decision === "reject" ? .4 : .9,
+           dashArray: decision === "reject" ? "3 8" : null };
+}
+const day = date => date.replaceAll("-", "\u2011");  // Hyphens that do not break the line.
+const percent = p => `${Math.min(99, Math.round(p.confidence * 100))}%`;
+
+function drawLines() {
+  lines.forEach(line => line.remove());
+  lines = new Map();
+  for (const f of shown) {
+    const line = L.polyline(f.geometry.coordinates.map(([x, y]) => [y, x]), lineStyle(f)).addTo(map);
+    line.on("click", () => select(f, false));
+    lines.set(f, line);
+  }
+}
+function drawItems() {
+  $("items").replaceChildren(...shown.map(f => {
+    const p = f.properties, button = document.createElement("button"), item = document.createElement("li");
+    const text = [p.rank, "", `${percent(p)}, ${Math.round(p.length_m)} m`, MARKS[p.decision] || ""];
+    button.append(...text.map(t => Object.assign(document.createElement("span"), { textContent: t })));
+    button.children[1].className = "line";
+    button.children[1].style.setProperty("--c", KINDS[p.kind].color);
+    button.children[1].title = KINDS[p.kind].name;
+    button.setAttribute("aria-current", f === current);
+    button.onclick = () => { select(f, true); button.blur(); };
+    item.append(button);
+    return item;
+  }));
+}
+function showCard() {
+  const none = !current, p = none ? {} : current.properties, photos = content.list.photos;
+  const last = day(photos[photos.length - 1].date), first = day(photos[0].date);
+  $("question").textContent = none ? "No suggestion for these filters."
+    : p.kind === "not_in_photo" ? `Is there no street under this line in the photo of ${last}?`
+    : `Is there a real street under this line in the photo of ${last}?`;
+  $("facts").textContent = none ? "" : `Number ${p.rank}. ` +
+    (p.kind === "not_in_photo" ? "No street in the photo: " : "Looks like a street: ") + `${percent(p)}, ${Math.round(p.length_m)} m long.`;
+  $("age").textContent = p.kind === "new_street" ? `The model says: new, not there yet in ${first}.`
+    : p.kind === "old_unmapped" ? `The model says: old, already there in ${first}.` : "";
+  // The answer appears after the decision, so it cannot influence the reviewer.
+  $("answer").textContent = !p.decision || p.in_osm_today === undefined ? ""
+    : p.in_osm_today ? `OpenStreetMap of ${day(content.list.today)} has a street here.`
+    : `OpenStreetMap of ${day(content.list.today)} has no street here.`;
+  document.querySelectorAll("[data-decision]").forEach(b => {
+    b.disabled = none; b.classList.toggle("chosen", p.decision === b.dataset.decision);
+  });
+  $("age-wrong").hidden = !["new_street", "old_unmapped"].includes(p.kind);
+  $("age-wrong").classList.toggle("chosen", !!p.age_wrong);
+  const all = content.features, decided = all.filter(f => f.properties.decision);
+  $("done").textContent = `${decided.length} of ${all.length} decided, ` +
+    `${decided.filter(f => f.properties.decision === "accept").length} accepted.`;
+  const { ready, mapped } = toExport();
+  $("export").textContent = `Export accepted streets (${ready.length})`;
+  $("export").disabled = !ready.length;
+  $("export-note").textContent = mapped
+    ? `${mapped} accepted streets are left out, because OpenStreetMap of ${day(content.list.today)} already has them.`
+    : ready.length ? "GeoJSON for JOSM or MapRoulette. A person must check each street before the upload." : "";
+}
+// Only streets that OpenStreetMap still needs. In a test list the map is old on purpose, so most
+// accepted streets are in OpenStreetMap by now, and an upload would draw them twice.
+function toExport() {
+  const accepted = content.features.filter(f => f.properties.decision === "accept" && f.properties.kind !== "not_in_photo");
+  const ready = accepted.filter(f => !f.properties.in_osm_today);
+  return { ready, mapped: accepted.length - ready.length };
+}
+function exportAccepted() {
+  const { list } = content, photo = list.photos[list.photos.length - 1].date;
+  // JOSM reads the properties as OpenStreetMap tags, so our own fields must not be in the file.
+  // "road" is the tag for a street of unknown class. The model cannot know the name or the class.
+  const properties = { highway: "road", source: `USDA NAIP ${photo}`,
+    fixme: "Found by a model. Check the shape, the class and the connections before the upload." };
+  const features = toExport().ready.map(f => ({ type: "Feature", properties, geometry: f.geometry }));
+  const file = new Blob([JSON.stringify({ type: "FeatureCollection", features }, null, 1)], { type: "application/geo+json" });
+  const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(file), download: `${list.id}_accepted.geojson` });
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+function select(feature, move) {
+  const before = current;
+  current = feature;
+  for (const f of [before, feature]) if (lines.has(f)) lines.get(f).setStyle(lineStyle(f));
+  if (feature && lines.has(feature)) {
+    lines.get(feature).bringToFront();
+    if (move) map.fitBounds(lines.get(feature).getBounds(), { maxZoom: 18, padding: [90, 90] });
+  }
+  [...$("items").children].forEach((item, i) => {
+    const active = shown[i] === feature;
+    item.firstChild.setAttribute("aria-current", active);
+    if (active && innerWidth > 760) item.scrollIntoView({ block: "nearest" });
+  });
+  showCard();
+}
+function applyFilters(move) {
+  const least = $("least").value / 100;
+  $("least-text").textContent = `${$("least").value}%`;
+  shown = content.features.filter(f => !off.has(f.properties.kind) && f.properties.confidence >= least
+    && !($("open-only").checked && f.properties.decision));
+  if (!shown.includes(current)) current = shown[0] || null;
+  drawLines(); drawItems(); select(current, move);
+}
+async function decide(change) {
+  if (!current) return;
+  const feature = current, before = { ...feature.properties };
+  Object.assign(feature.properties, change);
+  if (!feature.properties.decision) { showCard(); return; }  // Only the age so far.
+  // The page moves on at once. The reviewer can be two streets further when the server answers.
+  if ($("open-only").checked) {
+    const i = shown.indexOf(feature);
+    current = shown[i + 1] || shown[i - 1] || null;
+    applyFilters(true);
+  } else {
+    drawItems(); select(feature, false);
+  }
+  try { await save(feature); } catch (error) {
+    feature.properties = before;
+    applyFilters(false);
+    $("answer").textContent = `Number ${before.rank} was not saved: ${error.message}. Decide again.`;
+  }
+}
+function step(by) {
+  const next = shown[shown.indexOf(current) + by];
+  if (next) select(next, true);
+}
+const flagAge = () => { if (!$("age-wrong").hidden) decide({ age_wrong: !current.properties.age_wrong }); };
+
+function showKinds() {
+  const count = kind => content.features.filter(f => f.properties.kind === kind).length;
+  $("kinds").replaceChildren(...Object.keys(KINDS).filter(count).map(kind => {
+    const label = document.createElement("label"), box = document.createElement("input"), line = document.createElement("span");
+    label.className = "check"; line.className = "line"; line.style.setProperty("--c", KINDS[kind].color);
+    box.type = "checkbox"; box.checked = !off.has(kind);
+    box.onchange = () => { box.checked ? off.delete(kind) : off.add(kind); applyFilters(false); };
+    label.append(box, line, `${KINDS[kind].name} (${count(kind)})`);
+    return label;
+  }));
+}
+async function openList(id) {
+  const answer = await fetch(`data/${id}.geojson`);
+  if (!answer.ok) throw new Error(`the server answered ${answer.status}`);
+  content = await answer.json();
+  if (!writable) {
+    const mine = localDecisions();
+    for (const f of content.features) Object.assign(f.properties, mine[f.id]);
+  }
+  const { photos, map: which } = content.list;
+  const map_date = day(content.list.map_date), today = day(content.list.today);
+  overlays.forEach(layer => layer.remove());
+  overlays = photos.map(photo => L.tileLayer(photo.tiles, {
+    maxNativeZoom: 17, maxZoom: 20, bounds: L.latLngBounds(content.list.bounds).pad(.3), attribution: content.list.credit,
+  }).addTo(map));
+  newest = overlays[overlays.length - 1];
+  $("fade").hidden = photos.length < 2;
+  $("old-date").textContent = photos[0].date.slice(0, 7);
+  $("new-date").textContent = photos[photos.length - 1].date.slice(0, 7);
+  $("fade-input").value = 100;
+  overlays.push(L.polyline(content.known.coordinates.map(l => l.map(([x, y]) => [y, x])),
+    { color: "#ffffff", weight: 2.5, opacity: .75, interactive: false }).addTo(map));
+  $("about").textContent = `White lines: OpenStreetMap of ${map_date}. ` + (which === "before"
+    ? `This is a test. The map is old on purpose, because the map of ${today} has the answers.`
+    : "These are the differences that are left in the newest map.");
+  map.fitBounds(content.list.bounds);
+  current = null; off.clear(); $("least").value = 0; $("open-only").checked = false;
+  showKinds(); applyFilters(false);
+}
+function hideLines(value) {
+  hidden = value;
+  lines.forEach((line, f) => line.setStyle(lineStyle(f)));
+}
+
+document.querySelectorAll("[data-decision]").forEach(b => b.onclick = () => { decide({ decision: b.dataset.decision }); b.blur(); });
+$("age-wrong").onclick = () => { flagAge(); $("age-wrong").blur(); };
+$("export").onclick = () => { exportAccepted(); $("export").blur(); };
+$("fade-input").oninput = e => newest.setOpacity(e.target.value / 100);
+$("least").oninput = () => applyFilters(false);
+$("open-only").onchange = () => applyFilters(false);
+const fail = error => { $("question").textContent = `The suggestions could not be loaded: ${error.message}`; };
+$("lists").onchange = e => { openList(e.target.value).catch(fail); e.target.blur(); };
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || !content || ["SELECT", "SUMMARY"].includes(e.target.tagName)) return;
+  const range = e.target.type === "range";
+  const decision = { 1: "accept", 2: "reject", 3: "unsure" }[e.key];
+  if (decision && !e.repeat) decide({ decision });
+  else if (e.key === "4" && !e.repeat) flagAge();
+  else if (e.key === "ArrowRight" && !range) step(1);
+  else if (e.key === "ArrowLeft" && !range) step(-1);
+  else if (e.key === " " && !["BUTTON", "INPUT"].includes(e.target.tagName)) { e.preventDefault(); if (!e.repeat) hideLines(true); }
+});
+document.addEventListener("keyup", e => { if (e.key === " ") hideLines(false); });
+
+(async () => {
+  const answer = await fetch("data/lists.json");
+  if (!answer.ok) throw new Error(`the server answered ${answer.status}`);
+  ({ writable, lists } = await answer.json());
+  if (!lists.length) throw new Error("there is no list yet");
+  $("where").textContent = writable ? "Saved on the server. Keys: 1 to 4, arrows, hold Space to hide lines."
+    : "Saved only in this browser. Keys: 1 to 4, arrows, hold Space to hide lines.";
+  $("lists").replaceChildren(...lists.map(l => new Option(
+    `${l.title.split(",")[0]}: ${l.map_date.slice(0, 4)} map${l.map === "before" ? ", test" : ""} (${l.suggestions})`, l.id)));
+  const first = lists.find(l => l.id === "pflugerville_ne_before") || lists[0];
+  $("lists").value = first.id;
+  await openList(first.id);
+})().catch(fail);
+</script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 # Pilot area: north-east Pflugerville, Texas (about 2.7 km x 2.7 km).
 # This area is reserved for evaluation. Never train on it.
 name: pflugerville_ne
+title: Pflugerville north-east, Texas
 
 # west, south, east, north in EPSG:4326
 bbox: [-97.5575, 30.4445, -97.5295, 30.4685]

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
 
 import geopandas as gpd
@@ -82,12 +83,18 @@ def check_unseen(scene: Scene, scores: p.Scores) -> dict:
     return {"pieces": len(unseen), **counts}
 
 
-def suggest(checkpoint: Path, confidence_path: Path, config: Config, map_date: str) -> dict:
-    if map_date not in config.osm_dates:
-        raise ValueError(f"{config.name} has no '{map_date}' map")
-    model, _, device = load_model(checkpoint)
-    confidence = p.Confidence.load(confidence_path)
-    print(f"[1/3] Predict {config.name}, device: {device}")
+@dataclass
+class Prediction:
+    """What the model saw in an area. It does not depend on the map that we compare with."""
+
+    config: Config
+    scene: Scene
+    scores: p.Scores
+    older: p.Scores | None
+    photos: list[tuple[str, Path]]
+
+
+def predict(model, device, config: Config) -> Prediction:
     scene = load_scene(config, with_features=False)
     scores = score_photo(model, device, config.imagery_path)
     photos = [(config.osm_dates["imagery"][:10], config.imagery_path)]
@@ -97,11 +104,26 @@ def suggest(checkpoint: Path, confidence_path: Path, config: Config, map_date: s
         photos.insert(0, (config.osm_dates["before"][:10], older_path))
     else:
         print("      no older photo, so new and old streets are not told apart")
+    return Prediction(config, scene, scores, older, photos)
 
+
+def compare_with_map(seen: Prediction, confidence: p.Confidence, map_date: str):
+    """Return the ranked list of missing streets and the one of streets not in the photo."""
+    if map_date not in seen.config.osm_dates:
+        raise ValueError(f"{seen.config.name} has no '{map_date}' map")
+    known = seen.scene.streets[map_date]
+    missing = p.missing_streets(seen.scene, known, seen.scores, confidence, seen.older)
+    return p.rank(missing), p.rank(p.unseen_streets(seen.scene, known, seen.scores))
+
+
+def suggest(checkpoint: Path, confidence_path: Path, config: Config, map_date: str) -> dict:
+    model, _, device = load_model(checkpoint)
+    print(f"[1/3] Predict {config.name}, device: {device}")
+    seen = predict(model, device, config)
+    scene, scores, older = seen.scene, seen.scores, seen.older
+    missing, unseen = compare_with_map(seen, p.Confidence.load(confidence_path), map_date)
     known = scene.streets[map_date]
     print(f"[2/3] Compare with OSM of {config.osm_dates[map_date][:10]}")
-    missing = p.rank(p.missing_streets(scene, known, scores, confidence, older))
-    unseen = p.rank(p.unseen_streets(scene, known, scores))
     lines = pd.concat([missing, unseen], ignore_index=True)
     report = {"area": config.name, "map": config.osm_dates[map_date][:10], "kinds": {}}
     for kind, group in lines.groupby("kind"):
@@ -131,7 +153,7 @@ def suggest(checkpoint: Path, confidence_path: Path, config: Config, map_date: s
     p.write_geojson(lines, stem.with_suffix(".geojson"))
     review_csv = Path("labels") / f"{config.name}_review_{map_date}.csv"
     title = f"{config.name}: suggestions for the OSM map of {config.osm_dates[map_date][:10]}"
-    write_review_page(lines, known, photos, title, review_csv.name, stem.with_suffix(".html"))
+    write_review_page(lines, known, seen.photos, title, review_csv.name, stem.with_suffix(".html"))
     if review_csv.exists():
         report["review"] = review_summary(review_csv)
         print(f"      your review: {report['review']}")

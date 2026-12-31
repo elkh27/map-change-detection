@@ -25,3 +25,10 @@ Short reasons for choices that a reviewer may ask about.
 | Learn the confidence from all lines, as if the map were empty | Only about 20 lines are really missing from the map there | The percentage is too high where the map is already complete |
 | Tell new from old with the photo of 2022, not with OSM dates | The date of an edit is not the date of building | One more photo per area |
 | Review page as one offline HTML file | A reviewer needs no server and no account | One reviewer at a time |
+| The API serves saved suggestions and never runs the model | A list changes only when there is a new photo, so a prediction per request would be slow and give the same answer | New lists need a pipeline run |
+| SQLite, not PostGIS | One server, few writes and no spatial query. With several servers or many cities I would use PostGIS | No spatial index |
+| A small second image for the API | It installs 14 packages and no PyTorch or GDAL | Two Dockerfiles |
+| The same page for the API and for GitHub Pages | The public demo costs nothing, and there is one page to test | Decisions on the public page stay in the browser |
+| Id of a suggestion from its geometry | A decision can never move to another place when the list is made again | A line that moves by a metre must be reviewed again |
+| Photo tiles from Planetary Computer | They come from the same photos that the model read, so nothing large is stored here | The map depends on that service |
+| Export a file and never write to OpenStreetMap | An upload without a person who checks each street breaks the OSM rules, and the model does not know names, classes or connections | One more manual step |

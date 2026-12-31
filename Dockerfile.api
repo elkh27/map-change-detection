@@ -1,0 +1,21 @@
+# The map and the API. The model does not run here, so this image has no PyTorch and no GDAL.
+FROM python:3.12-slim
+
+RUN pip install --no-cache-dir uv
+WORKDIR /app
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --only-group serve --no-install-project
+
+# The server does not run as root. It owns its files, so it can read them whatever their
+# permissions are on the computer that builds the image.
+RUN useradd --create-home app && mkdir /decisions && chown app /decisions
+COPY --chown=app src/mapchange/__init__.py src/mapchange/api.py ./src/mapchange/
+COPY --chown=app docs/map ./docs/map
+
+USER app
+ENV PATH="/app/.venv/bin:$PATH" PYTHONPATH=/app/src PYTHONUNBUFFERED=1 \
+    MAPCHANGE_DB=/decisions/decisions.db
+EXPOSE 8000
+HEALTHCHECK --interval=10s --timeout=3s --start-period=5s CMD \
+    ["python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health')"]
+CMD ["uvicorn", "--factory", "mapchange.api:create_app", "--host", "0.0.0.0", "--port", "8000"]
